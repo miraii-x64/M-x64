@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.15.0"
+M.Version = "0.16.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -18,6 +18,8 @@ local DefaultTheme = {
 	Muted = Color3.fromRGB(148, 136, 141),
 	Accent = Color3.fromRGB(142, 20, 48),
 	Danger = Color3.fromRGB(176, 28, 60),
+	Success = Color3.fromRGB(70, 140, 95),
+	Error = Color3.fromRGB(225, 85, 45),
 }
 
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
@@ -121,6 +123,10 @@ local CreateStub = function()
 end
 
 M.Create = function(Options)
+	if (RunService:IsStudio()) then
+		return CreateStub()
+	end
+
 	Options = Options or {}
 
 	local Theme = table.clone(DefaultTheme)
@@ -140,6 +146,8 @@ M.Create = function(Options)
 	end
 
 	local Cleaner = Janitor.New()
+	local Closed = false
+	local CloseCallbacks = {}
 
 	local Connect = function(Signal, Callback)
 		return Cleaner:Connect(Signal, Callback)
@@ -484,9 +492,10 @@ M.Create = function(Options)
 			return { Set = Set, Get = Get }
 		end
 
-		Tab.AddSlider = function(Value, Min, Max, Default, Callback)
+		Tab.AddSlider = function(Value, Min, Max, Default, Step, Callback)
 			local Frame = Card(Page, 46)
-			local Range = math.max(Max - Min, 1)
+			local Range = Max > Min and Max - Min or 1
+			Step = (type(Step) == "number" and Step > 0) and Step or 1
 
 			local Label = Text(Frame, Value, Fonts.Medium, 13, Theme.Text)
 			Label.Position = UDim2.fromOffset(10, 5)
@@ -519,7 +528,8 @@ M.Create = function(Options)
 			local Amount = nil
 
 			local Set = function(NewAmount, Silent)
-				NewAmount = math.clamp(math.round(NewAmount), Min, Max)
+				NewAmount = Min + math.round((NewAmount - Min) / Step) * Step
+				NewAmount = tonumber(string.format("%.10g", math.clamp(NewAmount, Min, Max)))
 
 				if (NewAmount == Amount) then
 					return
@@ -572,7 +582,11 @@ M.Create = function(Options)
 			local Frame = Row(Page, Value)
 			local Open = false
 			local Selected = nil
-			local ListHeight = math.min(#Options * 24, 96)
+			local Items = {}
+			local ItemCleaner = Janitor.New()
+			local ListHeight = 0
+			local SearchHeight = 0
+			Options = table.clone(Options)
 			Frame.ClipsDescendants = true
 
 			local Header = Button(Frame, "Select", Theme.Raised)
@@ -588,17 +602,54 @@ M.Create = function(Options)
 				Pixels[Index] = Pixel
 			end
 
+			local Search = Instance.new("TextBox", Frame)
+			Search.Position = UDim2.fromOffset(6, 34)
+			Search.Size = UDim2.new(1, -12, 0, 22)
+			Search.BackgroundColor3 = Theme.Raised
+			Search.PlaceholderText = "Search"
+			Search.PlaceholderColor3 = Theme.Muted
+			Search.ClearTextOnFocus = false
+			Search.ClipsDescendants = true
+			Search.Visible = false
+
+			Style(Search, "", Fonts.Regular, 12, Theme.Text)
+			Stroke(Search, Theme.Border)
+
 			local Holder = Instance.new("ScrollingFrame", Frame)
-			Holder.Position = UDim2.fromOffset(6, 34)
-			Holder.Size = UDim2.new(1, -12, 0, ListHeight)
 			Holder.BackgroundTransparency = 1
 			Holder.BorderSizePixel = 0
-			Holder.CanvasSize = UDim2.fromOffset(0, #Options * 24)
 			Holder.ScrollBarThickness = 3
 			Holder.Visible = false
 
+			local Layout = function()
+				local Query = string.lower(Search.Text)
+				local Count = 0
+
+				for _, Item in ipairs(Items) do
+					Item.Visible = Query == "" or string.find(string.lower(Item.Text), Query, 1, true) ~= nil
+
+					if (Item.Visible) then
+						Item.Position = UDim2.fromOffset(0, Count * 24)
+						Count += 1
+					end
+				end
+
+				SearchHeight = #Options > 6 and 28 or 0
+				ListHeight = math.min(Count * 24, 96)
+				Search.Visible = Open and SearchHeight > 0
+				Holder.Position = UDim2.fromOffset(6, 34 + SearchHeight)
+				Holder.Size = UDim2.new(1, -12, 0, ListHeight)
+				Holder.CanvasSize = UDim2.fromOffset(0, Count * 24)
+			end
+
 			local SetOpen = function(NewOpen)
 				Open = NewOpen
+
+				if (not Open) then
+					Search.Text = ""
+				end
+
+				Layout()
 
 				for Index, Pixel in ipairs(Pixels) do
 					local Depth = 2 - math.abs(Index - 3)
@@ -611,7 +662,7 @@ M.Create = function(Options)
 					Holder.Visible = true
 				end
 
-				local Animation = Tween(Frame, Motion.Smooth, { Size = UDim2.new(1, 0, 0, Open and 40 + ListHeight or 34) })
+				local Animation = Tween(Frame, Motion.Smooth, { Size = UDim2.new(1, 0, 0, Open and 40 + SearchHeight + ListHeight or 34) })
 
 				Animation.Completed:Once(function()
 					Holder.Visible = Open
@@ -635,24 +686,69 @@ M.Create = function(Options)
 				return Selected
 			end
 
-			for Index, Option in ipairs(Options) do
-				local Item = Button(Holder, tostring(Option), Theme.Raised)
-				Item.Position = UDim2.fromOffset(0, (Index - 1) * 24)
-				Item.Size = UDim2.new(1, -6, 0, 22)
+			local Build = function()
+				ItemCleaner:Clean()
 
-				Hover(Item, Theme.Raised)
+				for _, Item in ipairs(Items) do
+					Item:Destroy()
+				end
 
-				Connect(Item.Activated, function()
-					SetOpen(false)
-					Set(Option)
-				end)
+				table.clear(Items)
+
+				for _, Option in ipairs(Options) do
+					local Item = Button(Holder, tostring(Option), Theme.Raised)
+					Item.Size = UDim2.new(1, -6, 0, 22)
+
+					ItemCleaner:Connect(Item.MouseEnter, function()
+						Tween(Item, Motion.Fast, { BackgroundColor3 = Theme.Raised:Lerp(Color3.new(1, 1, 1), 0.1) })
+					end)
+
+					ItemCleaner:Connect(Item.MouseLeave, function()
+						Tween(Item, Motion.Fast, { BackgroundColor3 = Theme.Raised })
+					end)
+
+					ItemCleaner:Connect(Item.Activated, function()
+						SetOpen(false)
+						Set(Option)
+					end)
+
+					table.insert(Items, Item)
+				end
 			end
+
+			local SetOptions = function(NewOptions)
+				Options = table.clone(NewOptions)
+
+				if (Selected ~= nil and not table.find(Options, Selected)) then
+					Set(nil, true)
+				end
+
+				Build()
+				Layout()
+
+				if (Open) then
+					SetOpen(true)
+				end
+			end
+
+			Build()
+			Layout()
+
+			Connect(Search:GetPropertyChangedSignal("Text"), function()
+				if (Open) then
+					SetOpen(true)
+				end
+			end)
 
 			Connect(Header.Activated, function()
 				SetOpen(not Open)
 			end)
 
-			return { Set = Set, Get = Get }
+			Connect(Screen.Destroying, function()
+				ItemCleaner:Clean()
+			end)
+
+			return { Set = Set, Get = Get, SetOptions = SetOptions }
 		end
 
 		Tab.AddTextbox = function(Value, Placeholder, Callback)
@@ -711,6 +807,10 @@ M.Create = function(Options)
 
 			table.insert(Keybinds, function(Input, Processed)
 				if (Listening) then
+					if (Processed or InputService:GetFocusedTextBox()) then
+						return
+					end
+
 					Listening = false
 
 					if (Input.KeyCode ~= Enum.KeyCode.Escape) then
@@ -1101,8 +1201,15 @@ M.Create = function(Options)
 	end)
 
 	Connect(Screen.Destroying, function()
+		Closed = true
 		Cleaner:Clean()
 		Blur:Destroy()
+
+		for _, Callback in ipairs(CloseCallbacks) do
+			task.spawn(Callback)
+		end
+
+		table.clear(CloseCallbacks)
 	end)
 
 	ApplyLayout(true)
@@ -1575,10 +1682,12 @@ M.Create = function(Options)
 	ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	ToastLayout.Padding = UDim.new(0, 6)
 
-	local Notify = function(Title, Message, Duration)
+	local Notify = function(Title, Message, Duration, Type)
 		if (Closing) then
 			return
 		end
+
+		local Colors = { Success = Theme.Success, Error = Theme.Error }
 
 		local Slot = Instance.new("Frame", Toasts)
 		Slot.LayoutOrder = NextOrder()
@@ -1592,7 +1701,7 @@ M.Create = function(Options)
 		Toast.BackgroundTransparency = 0.15
 		Toast.BorderSizePixel = 0
 
-		Rect(Toast, Theme.Danger, UDim2.new(0, 2, 1, 0))
+		Rect(Toast, Colors[Type] or Theme.Danger, UDim2.new(0, 2, 1, 0))
 
 		local Heading = Text(Toast, Title, Fonts.Bold, 13, Theme.Text)
 		Heading.Position = UDim2.fromOffset(12, 8)
@@ -1601,20 +1710,40 @@ M.Create = function(Options)
 
 		local Body = Text(Toast, Message, Fonts.Regular, 12, Theme.Muted)
 		Body.Position = UDim2.fromOffset(12, 28)
-		Body.Size = UDim2.new(1, -20, 0, 18)
-		Body.TextTruncate = Enum.TextTruncate.AtEnd
+		Body.Size = UDim2.new(1, -20, 0, 300)
+		Body.TextWrapped = true
+		Body.TextYAlignment = Enum.TextYAlignment.Top
 
-		Tween(Toast, Motion.Smooth, { Position = UDim2.new() })
+		local Resize = function()
+			Slot.Size = UDim2.new(1, 0, 0, math.max(54, 38 + Body.TextBounds.Y))
+		end
 
-		task.delay(Duration or 3, function()
-			if (not Slot.Parent) then
+		Body:GetPropertyChangedSignal("TextBounds"):Connect(Resize)
+		Resize()
+
+		local Dismissed = false
+
+		local Dismiss = function()
+			if (Dismissed or not Slot.Parent) then
 				return
 			end
 
-			Tween(Toast, Motion.Exit, { Position = UDim2.fromScale(1.1, 0), GroupTransparency = 1 }).Completed:Wait()
+			Dismissed = true
 
-			Slot:Destroy()
-		end)
+			Tween(Toast, Motion.Exit, { Position = UDim2.fromScale(1.1, 0), GroupTransparency = 1 }).Completed:Once(function()
+				Slot:Destroy()
+			end)
+		end
+
+		local Hit = Button(Toast, "", Theme.Background)
+		Hit.Size = UDim2.fromScale(1, 1)
+		Hit.BackgroundTransparency = 1
+		Hit.ZIndex = 5
+		Hit.Activated:Connect(Dismiss)
+
+		Tween(Toast, Motion.Smooth, { Position = UDim2.new() })
+
+		task.delay(Duration or 3, Dismiss)
 	end
 
 	local SetVisible = function(Visible)
@@ -1733,7 +1862,7 @@ M.Create = function(Options)
 		end
 
 		Api.Slider = function(Props)
-			return Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Callback)
+			return Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Props.Callback)
 		end
 
 		Api.Dropdown = function(Props)
@@ -1768,7 +1897,15 @@ M.Create = function(Options)
 	end
 
 	Interface.Notify = function(Props)
-		Notify(Props.Title or "M-x64", Props.Text or "", Props.Duration)
+		Notify(Props.Title or "M-x64", Props.Text or "", Props.Duration, Props.Type)
+	end
+
+	Interface.OnClose = function(Callback)
+		if (Closed) then
+			task.spawn(Callback)
+		else
+			table.insert(CloseCallbacks, Callback)
+		end
 	end
 
 	local MainTab = nil
