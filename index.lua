@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.17.0"
+M.Version = "0.17.1"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -139,10 +139,22 @@ M.Create = function(Options)
 
 	local Player = PlayersService.LocalPlayer
 	local PlayerGui = Player:WaitForChild("PlayerGui")
-	local OldScreen = PlayerGui:FindFirstChild("M-x64")
+	local Container = PlayerGui
 
-	if (OldScreen) then
-		OldScreen:Destroy()
+	if (type(gethui) == "function") then
+		local Success, Hidden = pcall(gethui)
+
+		if (Success and typeof(Hidden) == "Instance") then
+			Container = Hidden
+		end
+	end
+
+	for _, Parent in ipairs({ PlayerGui, Container }) do
+		local OldScreen = Parent:FindFirstChild("M-x64")
+
+		if (OldScreen) then
+			OldScreen:Destroy()
+		end
 	end
 
 	local Cleaner = Janitor.New()
@@ -167,7 +179,7 @@ M.Create = function(Options)
 		OnHover(Button, Button, { BackgroundColor3 = Color:Lerp(Color3.new(1, 1, 1), 0.1) }, { BackgroundColor3 = Color })
 	end
 
-	local Screen = Instance.new("ScreenGui", PlayerGui)
+	local Screen = Instance.new("ScreenGui", Container)
 	Screen.Name = "M-x64"
 	Screen.ResetOnSpawn = false
 	Screen.IgnoreGuiInset = true
