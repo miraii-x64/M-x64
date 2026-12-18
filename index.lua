@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.17.1"
+M.Version = "0.19.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -21,6 +21,71 @@ local DefaultTheme = {
 	Success = Color3.fromRGB(70, 140, 95),
 	Error = Color3.fromRGB(225, 85, 45),
 }
+
+local Presets = {
+	Bordeaux = {
+		Background = Color3.fromRGB(10, 9, 11),
+		Surface = Color3.fromRGB(24, 20, 23),
+		Raised = Color3.fromRGB(46, 39, 43),
+		Border = Color3.fromRGB(70, 56, 62),
+		Text = Color3.fromRGB(236, 230, 232),
+		Muted = Color3.fromRGB(148, 136, 141),
+		Accent = Color3.fromRGB(142, 20, 48),
+		Danger = Color3.fromRGB(176, 28, 60),
+	},
+	Ocean = {
+		Background = Color3.fromRGB(8, 10, 14),
+		Surface = Color3.fromRGB(17, 23, 31),
+		Raised = Color3.fromRGB(31, 42, 55),
+		Border = Color3.fromRGB(45, 64, 84),
+		Text = Color3.fromRGB(228, 234, 240),
+		Muted = Color3.fromRGB(128, 146, 163),
+		Accent = Color3.fromRGB(28, 95, 160),
+		Danger = Color3.fromRGB(40, 130, 200),
+	},
+	Forest = {
+		Background = Color3.fromRGB(9, 12, 10),
+		Surface = Color3.fromRGB(18, 25, 20),
+		Raised = Color3.fromRGB(33, 46, 36),
+		Border = Color3.fromRGB(50, 71, 56),
+		Text = Color3.fromRGB(229, 236, 230),
+		Muted = Color3.fromRGB(130, 150, 134),
+		Accent = Color3.fromRGB(36, 115, 66),
+		Danger = Color3.fromRGB(52, 150, 86),
+	},
+	Violet = {
+		Background = Color3.fromRGB(11, 9, 14),
+		Surface = Color3.fromRGB(22, 19, 28),
+		Raised = Color3.fromRGB(40, 35, 52),
+		Border = Color3.fromRGB(62, 54, 82),
+		Text = Color3.fromRGB(234, 230, 240),
+		Muted = Color3.fromRGB(141, 134, 158),
+		Accent = Color3.fromRGB(96, 48, 160),
+		Danger = Color3.fromRGB(140, 70, 200),
+	},
+	Amber = {
+		Background = Color3.fromRGB(13, 11, 8),
+		Surface = Color3.fromRGB(27, 22, 16),
+		Raised = Color3.fromRGB(48, 40, 28),
+		Border = Color3.fromRGB(74, 62, 44),
+		Text = Color3.fromRGB(240, 234, 224),
+		Muted = Color3.fromRGB(153, 141, 122),
+		Accent = Color3.fromRGB(170, 100, 20),
+		Danger = Color3.fromRGB(210, 130, 30),
+	},
+	Slate = {
+		Background = Color3.fromRGB(10, 10, 11),
+		Surface = Color3.fromRGB(23, 23, 25),
+		Raised = Color3.fromRGB(42, 42, 46),
+		Border = Color3.fromRGB(66, 66, 72),
+		Text = Color3.fromRGB(235, 235, 238),
+		Muted = Color3.fromRGB(145, 145, 152),
+		Accent = Color3.fromRGB(88, 88, 98),
+		Danger = Color3.fromRGB(150, 150, 162),
+	},
+}
+
+local PresetNames = { "Bordeaux", "Ocean", "Forest", "Violet", "Amber", "Slate" }
 
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
@@ -137,6 +202,70 @@ M.Create = function(Options)
 		end
 	end
 
+	local ThemeKeys = { "Background", "Surface", "Raised", "Border", "Text", "Muted", "Accent", "Danger", "Success", "Error" }
+
+	local Near = function(A, B)
+		return math.abs(A.R - B.R) < 0.002 and math.abs(A.G - B.G) < 0.002 and math.abs(A.B - B.B) < 0.002
+	end
+
+	local Distinct = function()
+		for Index = 2, #ThemeKeys do
+			local Key = ThemeKeys[Index]
+
+			for _ = 1, 8 do
+				local Clash = false
+
+				for Other = 1, Index - 1 do
+					if (Near(Theme[Key], Theme[ThemeKeys[Other]])) then
+						Clash = true
+					end
+				end
+
+				if (not Clash) then
+					break
+				end
+
+				local Color = Theme[Key]
+
+				Theme[Key] = Color3.new(math.clamp(Color.R + (Color.R > 0.5 and -0.008 or 0.008), 0, 1), Color.G, Color.B)
+			end
+		end
+	end
+
+	Distinct()
+
+	local InitialTheme = table.clone(Theme)
+
+	local Brand = {
+		Name = tostring(Options.Title or "M-x64"),
+		Subtitle = Options.Subtitle == nil and "BETA" or (Options.Subtitle and tostring(Options.Subtitle) or nil),
+		Version = Options.Version == nil and M.Version or (Options.Version and (string.gsub(tostring(Options.Version), "^[vV]", "")) or nil),
+	}
+
+	local Escape = function(Value)
+		return (string.gsub(tostring(Value), "[&<>\"']", {
+			["&"] = "&amp;",
+			["<"] = "&lt;",
+			[">"] = "&gt;",
+			["\""] = "&quot;",
+			["'"] = "&apos;",
+		}))
+	end
+
+	local BrandMarkup = function(ShowVersion)
+		local Markup = Escape(Brand.Name)
+
+		if (ShowVersion and Brand.Version) then
+			Markup = Markup .. `  <font color="#{Theme.Muted:ToHex()}" size="11">v{Escape(Brand.Version)}</font>`
+		end
+
+		if (Brand.Subtitle) then
+			Markup = Markup .. `  <font color="#{Theme.Danger:ToHex()}" size="11">{Escape(Brand.Subtitle)}</font>`
+		end
+
+		return Markup
+	end
+
 	local Player = PlayersService.LocalPlayer
 	local PlayerGui = Player:WaitForChild("PlayerGui")
 	local Container = PlayerGui
@@ -167,16 +296,55 @@ M.Create = function(Options)
 
 	local OnHover = function(Source, Target, Enter, Leave)
 		Connect(Source.MouseEnter, function()
-			Tween(Target, Motion.Fast, Enter)
+			Tween(Target, Motion.Fast, type(Enter) == "function" and Enter() or Enter)
 		end)
 
 		Connect(Source.MouseLeave, function()
-			Tween(Target, Motion.Fast, Leave)
+			Tween(Target, Motion.Fast, type(Leave) == "function" and Leave() or Leave)
 		end)
 	end
 
-	local Hover = function(Button, Color)
-		OnHover(Button, Button, { BackgroundColor3 = Color:Lerp(Color3.new(1, 1, 1), 0.1) }, { BackgroundColor3 = Color })
+	local Hover = function(Button, Key)
+		local Hovering = false
+		local Pressed = false
+
+		local Refresh = function()
+			local Base = type(Key) == "string" and Theme[Key] or Key
+			local Color = Base
+
+			if (Pressed) then
+				Color = Base:Lerp(Color3.new(0, 0, 0), 0.22)
+			elseif (Hovering) then
+				Color = Base:Lerp(Color3.new(1, 1, 1), 0.1)
+			end
+
+			Tween(Button, Motion.Fast, { BackgroundColor3 = Color })
+		end
+
+		Connect(Button.MouseEnter, function()
+			Hovering = true
+
+			Refresh()
+		end)
+
+		Connect(Button.MouseLeave, function()
+			Hovering = false
+			Pressed = false
+
+			Refresh()
+		end)
+
+		Connect(Button.MouseButton1Down, function()
+			Pressed = true
+
+			Refresh()
+		end)
+
+		Connect(Button.MouseButton1Up, function()
+			Pressed = false
+
+			Refresh()
+		end)
 	end
 
 	local Screen = Instance.new("ScreenGui", Container)
@@ -196,6 +364,29 @@ M.Create = function(Options)
 	Stroke(Main, Theme.Border)
 
 	local Scale = Instance.new("UIScale", Main)
+
+	local ActivePopup = nil
+
+	local ClosePopup = function()
+		local Close = ActivePopup
+
+		ActivePopup = nil
+
+		if (Close) then
+			Close()
+		end
+	end
+
+	local Catcher = Instance.new("TextButton", Screen)
+	Catcher.Name = "Catcher"
+	Catcher.Size = UDim2.fromScale(1, 1)
+	Catcher.BackgroundTransparency = 1
+	Catcher.Text = ""
+	Catcher.AutoButtonColor = false
+	Catcher.Visible = false
+	Catcher.ZIndex = 19
+
+	Connect(Catcher.Activated, ClosePopup)
 
 	local OldBlur = LightingService:FindFirstChild("M-x64Blur")
 
@@ -236,7 +427,98 @@ M.Create = function(Options)
 	Title.RichText = true
 	Title.ZIndex = 4
 
-	Style(Title, `M-x64  <font color="#{Theme.Muted:ToHex()}" size="11">v{M.Version}</font>  <font color="#{Theme.Danger:ToHex()}" size="11">BETA</font>`, Fonts.Bold, 14, Theme.Text)
+	Style(Title, BrandMarkup(true), Fonts.Bold, 14, Theme.Text)
+
+	local Painted = table.clone(Theme)
+	local ThemeScheduled = false
+
+	local Remap = function(Value, Old)
+		for _, Key in ipairs(ThemeKeys) do
+			if (Near(Value, Old[Key])) then
+				return Theme[Key]
+			end
+		end
+
+		return nil
+	end
+
+	local Repaint = function()
+		local Old = Painted
+
+		Painted = table.clone(Theme)
+
+		for _, Object in ipairs(Screen:GetDescendants()) do
+			if (Object:IsA("GuiObject")) then
+				local Background = Remap(Object.BackgroundColor3, Old)
+
+				if (Background) then
+					Object.BackgroundColor3 = Background
+				end
+
+				if (Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox")) then
+					local Color = Remap(Object.TextColor3, Old)
+
+					if (Color) then
+						Object.TextColor3 = Color
+					end
+				end
+
+				if (Object:IsA("TextBox")) then
+					local Placeholder = Remap(Object.PlaceholderColor3, Old)
+
+					if (Placeholder) then
+						Object.PlaceholderColor3 = Placeholder
+					end
+				end
+
+				if (Object:IsA("ImageLabel")) then
+					local Tint = Remap(Object.ImageColor3, Old)
+
+					if (Tint) then
+						Object.ImageColor3 = Tint
+					end
+				end
+
+				if (Object:IsA("ScrollingFrame")) then
+					local Bar = Remap(Object.ScrollBarImageColor3, Old)
+
+					if (Bar) then
+						Object.ScrollBarImageColor3 = Bar
+					end
+				end
+			elseif (Object:IsA("UIStroke")) then
+				local Line = Remap(Object.Color, Old)
+
+				if (Line) then
+					Object.Color = Line
+				end
+			end
+		end
+
+		Title.Text = BrandMarkup(true)
+	end
+
+	local ApplyTheme = function(Colors)
+		for Key, Color in pairs(Colors) do
+			if (Theme[Key] ~= nil and typeof(Color) == "Color3") then
+				Theme[Key] = Color
+			end
+		end
+
+		Distinct()
+
+		if (not ThemeScheduled) then
+			ThemeScheduled = true
+
+			task.defer(function()
+				ThemeScheduled = false
+
+				if (Screen.Parent) then
+					Repaint()
+				end
+			end)
+		end
+	end
 
 	local CreateControl = function(Name, Offset, Color)
 		local Button = Instance.new("TextButton", TitleBar)
@@ -300,8 +582,37 @@ M.Create = function(Options)
 
 	List(Sidebar, 2, 6)
 
+	local SearchBox = Instance.new("TextBox", Sidebar)
+	SearchBox.Name = "Search"
+	SearchBox.LayoutOrder = 0
+	SearchBox.Size = UDim2.new(1, 0, 0, 24)
+	SearchBox.BackgroundColor3 = Theme.Raised
+	SearchBox.PlaceholderText = "Search"
+	SearchBox.PlaceholderColor3 = Theme.Muted
+	SearchBox.ClearTextOnFocus = false
+	SearchBox.ClipsDescendants = true
+
+	Style(SearchBox, "", Fonts.Regular, 12, Theme.Text)
+
+	local SearchStroke = Stroke(SearchBox, Theme.Border)
+
 	local Line = Rect(Content, Theme.Border, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(120, 0))
 	Line.BackgroundTransparency = 0.4
+
+	local Grip = Instance.new("TextButton", Main)
+	Grip.Name = "Grip"
+	Grip.Size = UDim2.fromOffset(16, 16)
+	Grip.Position = UDim2.new(1, -16, 1, -16)
+	Grip.BackgroundTransparency = 1
+	Grip.Text = ""
+	Grip.AutoButtonColor = false
+	Grip.ZIndex = 6
+
+	for _, Offset in ipairs({ { 10, 4 }, { 10, 8 }, { 10, 12 }, { 6, 8 }, { 6, 12 }, { 2, 12 } }) do
+		local Dot = Rect(Grip, Theme.Muted, UDim2.fromOffset(2, 2), UDim2.fromOffset(Offset[1], Offset[2]))
+		Dot.BackgroundTransparency = 0.4
+		Dot.ZIndex = 6
+	end
 
 	local ConfigName = Options.Config == true and tostring(game.PlaceId) or (type(Options.Config) == "string" and Options.Config or nil)
 	local FilesSupported = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function"
@@ -362,6 +673,10 @@ M.Create = function(Options)
 			return Value and Value.Name or ""
 		end
 
+		if (Entry.Kind == "ColorPicker") then
+			return Value:ToHex()
+		end
+
 		return Value
 	end
 
@@ -376,6 +691,14 @@ M.Create = function(Options)
 		elseif (Kind == "Textbox" and type(Value) == "string") then
 			Set(Value)
 		elseif (Kind == "Dropdown" and Value ~= nil) then
+			Set(Value)
+		elseif (Kind == "ColorPicker" and type(Value) == "string") then
+			local Success, Color = pcall(Color3.fromHex, Value)
+
+			if (Success and typeof(Color) == "Color3") then
+				Set(Color)
+			end
+		elseif ((Kind == "Theme" or Kind == "Window") and type(Value) == "table") then
 			Set(Value)
 		elseif (Kind == "Keybind" and type(Value) == "string") then
 			if (Value == "") then
@@ -490,7 +813,11 @@ M.Create = function(Options)
 		local Border = Stroke(Frame, Theme.Border)
 		Border.Transparency = 0.6
 
-		OnHover(Frame, Border, { Transparency = 0, Color = Theme.Muted }, { Transparency = 0.6, Color = Theme.Border })
+		OnHover(Frame, Border, function()
+			return { Transparency = 0, Color = Theme.Muted }
+		end, function()
+			return { Transparency = 0.6, Color = Theme.Border }
+		end)
 
 		return Frame
 	end
@@ -507,6 +834,8 @@ M.Create = function(Options)
 	end
 
 	local ActiveSlider = nil
+	local SearchQuery = ""
+	local Tabs = {}
 	local InfoCreated = false
 	local HasUserTab = false
 	local Current = nil
@@ -524,6 +853,73 @@ M.Create = function(Options)
 		Page.Visible = false
 
 		List(Page, 6, 10)
+
+		local Registry = {}
+
+		local RefreshPage = function()
+			local Query = SearchQuery
+			local Searching = Query ~= ""
+			local Section = nil
+			local Found = false
+
+			for _, Item in ipairs(Registry) do
+				Item.Hit = false
+
+				if (Searching and Item.Kind ~= "Divider") then
+					Item.Hit = string.find(string.lower(Item.Text), Query, 1, true) ~= nil
+				end
+
+				if (Item.Kind == "Section") then
+					Section = Item
+					Item.ChildHit = false
+				elseif (Item.Hit and Section) then
+					Section.ChildHit = true
+				end
+			end
+
+			Section = nil
+
+			for _, Item in ipairs(Registry) do
+				local Visible = true
+
+				if (Item.Kind == "Section") then
+					Section = Item
+					Visible = not Searching or Item.Hit or Item.ChildHit
+				elseif (Searching) then
+					Visible = Item.Hit or (Section ~= nil and Section.Hit)
+				elseif (Section and Section.Open == false) then
+					Visible = false
+				end
+
+				Item.Object.Visible = Visible
+
+				for _, Extra in ipairs(Item.Extras) do
+					Extra.Visible = Visible
+				end
+
+				if (Item.Hit or (Item.Kind == "Section" and Item.ChildHit)) then
+					Found = true
+				end
+			end
+
+			return not Searching or Found
+		end
+
+		local Register = function(Object, Value, Kind)
+			local Item = {
+				Object = Object,
+				Text = Value ~= nil and tostring(Value) or "",
+				Kind = Kind,
+				Hit = false,
+				ChildHit = false,
+				Extras = {},
+			}
+
+			table.insert(Registry, Item)
+			RefreshPage()
+
+			return Item
+		end
 
 		local TabButton = Button(Sidebar, "", Theme.Raised)
 		TabButton.LayoutOrder = NextOrder()
@@ -549,6 +945,8 @@ M.Create = function(Options)
 		local Tab = {}
 
 		Tab.Select = function()
+			ClosePopup()
+
 			if (Current and Current.Page == Page) then
 				return
 			end
@@ -573,12 +971,73 @@ M.Create = function(Options)
 			Tween(Indicator, Motion.Smooth, { Size = UDim2.new(0, 2, 1, 0) })
 		end
 
-		Tab.AddSection = function(Value)
-			local Label = Text(Page, Value, Fonts.Bold, 13, Theme.Text)
+		Tab.AddSection = function(Value, Collapsible, Open)
+			local Label = Instance.new(Collapsible and "TextButton" or "TextLabel", Page)
+			Label.BackgroundTransparency = 1
+			Label.TextXAlignment = Enum.TextXAlignment.Left
 			Label.LayoutOrder = NextOrder()
 			Label.Size = UDim2.new(1, 0, 0, 20)
 
-			return Property(Label, "Text")
+			if (Collapsible) then
+				Label.AutoButtonColor = false
+			end
+
+			Style(Label, "", Fonts.Bold, 13, Theme.Text)
+
+			local Base = tostring(Value)
+			local Item = Register(Label, Value, "Section")
+
+			if (Collapsible) then
+				Item.Open = Open ~= false
+			end
+
+			local Paint = function()
+				if (Collapsible) then
+					Label.Text = (Item.Open and "- " or "+ ") .. Base
+				else
+					Label.Text = Base
+				end
+			end
+
+			Paint()
+			RefreshPage()
+
+			if (Collapsible) then
+				Connect(Label.Activated, function()
+					Item.Open = not Item.Open
+
+					Paint()
+					RefreshPage()
+				end)
+			end
+
+			return {
+				Set = function(NewValue)
+					Base = tostring(NewValue)
+					Item.Text = Base
+
+					Paint()
+				end,
+				Get = function()
+					return Base
+				end,
+				SetOpen = function(NewOpen)
+					if (Collapsible) then
+						Item.Open = NewOpen == true
+
+						Paint()
+						RefreshPage()
+					end
+				end,
+			}
+		end
+
+		Tab.AddDivider = function()
+			local Rule = Rect(Page, Theme.Border, UDim2.new(1, 0, 0, 1))
+			Rule.LayoutOrder = NextOrder()
+			Rule.BackgroundTransparency = 0.4
+
+			Register(Rule, "", "Divider")
 		end
 
 		Tab.AddText = function(Value)
@@ -588,25 +1047,45 @@ M.Create = function(Options)
 			Label.AutomaticSize = Enum.AutomaticSize.Y
 			Label.TextWrapped = true
 
+			Register(Label, Value, "Text")
+
 			return Property(Label, "Text")
 		end
 
-		Tab.AddButton = function(Value, Callback)
-			local Object = Button(Page, Value, Theme.Accent)
+		Tab.AddButton = function(Value, Callback, Description)
+			local Object = Button(Page, Description and "" or Value, Theme.Accent)
 			Object.LayoutOrder = NextOrder()
-			Object.Size = UDim2.new(1, 0, 0, 30)
+			Object.Size = UDim2.new(1, 0, 0, Description and 44 or 30)
 
-			Hover(Object, Theme.Accent)
+			Hover(Object, "Accent")
 
 			Connect(Object.Activated, function()
 				Run(Callback)
 			end)
+
+			Register(Object, Value, "Button")
+
+			if (Description) then
+				local Heading = Text(Object, Value, Fonts.Medium, 12, Theme.Text)
+				Heading.Position = UDim2.fromOffset(10, 5)
+				Heading.Size = UDim2.new(1, -20, 0, 16)
+				Heading.TextTruncate = Enum.TextTruncate.AtEnd
+
+				local Detail = Text(Object, Description, Fonts.Regular, 11, Theme.Text)
+				Detail.Position = UDim2.fromOffset(10, 22)
+				Detail.Size = UDim2.new(1, -20, 0, 16)
+				Detail.TextTransparency = 0.35
+				Detail.TextTruncate = Enum.TextTruncate.AtEnd
+
+				return Property(Heading, "Text")
+			end
 
 			return Property(Object, "Text")
 		end
 
 		Tab.AddToggle = function(Value, Default, Callback)
 			local Frame = Row(Page, Value)
+			Register(Frame, Value, "Row")
 			local State = Default == true
 
 			local Track = Button(Frame, "", Theme.Raised)
@@ -643,8 +1122,15 @@ M.Create = function(Options)
 			return { Set = Set, Get = Get }
 		end
 
-		Tab.AddSlider = function(Value, Min, Max, Default, Step, Callback)
+		Tab.AddSlider = function(Value, Min, Max, Default, Step, Callback, Owner)
 			local Frame = Card(Page, 46)
+
+			if (Owner) then
+				table.insert(Owner.Extras, Frame)
+				RefreshPage()
+			else
+				Register(Frame, Value, "Row")
+			end
 			local Range = Max > Min and Max - Min or 1
 			Step = (type(Step) == "number" and Step > 0) and Step or 1
 
@@ -729,16 +1215,18 @@ M.Create = function(Options)
 			return { Set = Set, Get = Get }
 		end
 
-		Tab.AddDropdown = function(Value, Options, Callback)
+		Tab.AddDropdown = function(Value, Options, Callback, Multi)
 			local Frame = Row(Page, Value)
 			local Open = false
 			local Selected = nil
+			local Chosen = {}
 			local Items = {}
 			local ItemCleaner = Janitor.New()
 			local ListHeight = 0
 			local SearchHeight = 0
 			Options = table.clone(Options)
-			Frame.ClipsDescendants = true
+
+			Register(Frame, Value, "Row")
 
 			local Header = Button(Frame, "Select", Theme.Raised)
 			Header.Position = UDim2.new(1, -136, 0, 6)
@@ -753,9 +1241,18 @@ M.Create = function(Options)
 				Pixels[Index] = Pixel
 			end
 
-			local Search = Instance.new("TextBox", Frame)
-			Search.Position = UDim2.fromOffset(6, 34)
-			Search.Size = UDim2.new(1, -12, 0, 22)
+			local Popup = Rect(Screen, Theme.Surface, UDim2.fromOffset(140, 40))
+			Popup.Name = "Dropdown"
+			Popup.ZIndex = 20
+			Popup.Visible = false
+
+			Stroke(Popup, Theme.Border)
+
+			local PopupScale = Instance.new("UIScale", Popup)
+
+			local Search = Instance.new("TextBox", Popup)
+			Search.Position = UDim2.fromOffset(4, 4)
+			Search.Size = UDim2.new(1, -8, 0, 22)
 			Search.BackgroundColor3 = Theme.Raised
 			Search.PlaceholderText = "Search"
 			Search.PlaceholderColor3 = Theme.Muted
@@ -766,11 +1263,85 @@ M.Create = function(Options)
 			Style(Search, "", Fonts.Regular, 12, Theme.Text)
 			Stroke(Search, Theme.Border)
 
-			local Holder = Instance.new("ScrollingFrame", Frame)
+			local Holder = Instance.new("ScrollingFrame", Popup)
 			Holder.BackgroundTransparency = 1
 			Holder.BorderSizePixel = 0
 			Holder.ScrollBarThickness = 3
-			Holder.Visible = false
+			Holder.ScrollBarImageColor3 = Theme.Border
+
+			local Get = function()
+				if (Multi) then
+					local List = {}
+
+					for _, Option in ipairs(Options) do
+						if (Chosen[Option]) then
+							table.insert(List, Option)
+						end
+					end
+
+					return List
+				end
+
+				return Selected
+			end
+
+			local IsOn = function(Option)
+				if (Multi) then
+					return Chosen[Option] == true
+				end
+
+				return Selected ~= nil and Selected == Option
+			end
+
+			local Describe = function()
+				if (Multi) then
+					local Names = {}
+
+					for _, Option in ipairs(Options) do
+						if (Chosen[Option]) then
+							table.insert(Names, tostring(Option))
+						end
+					end
+
+					return #Names == 0 and "Select" or table.concat(Names, ", ")
+				end
+
+				return Selected == nil and "Select" or tostring(Selected)
+			end
+
+			local Refresh = function()
+				Header.Text = Describe()
+
+				for Index, Item in ipairs(Items) do
+					Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Options[Index]) and Theme.Accent or Theme.Raised })
+				end
+			end
+
+			local Set = function(Option, Silent)
+				if (Multi) then
+					Chosen = {}
+
+					if (type(Option) == "table") then
+						for _, Entry in ipairs(Option) do
+							if (table.find(Options, Entry)) then
+								Chosen[Entry] = true
+							end
+						end
+					end
+				else
+					if (Option ~= nil and not table.find(Options, Option)) then
+						return
+					end
+
+					Selected = Option
+				end
+
+				Refresh()
+
+				if (not Silent) then
+					Run(Callback, Get())
+				end
+			end
 
 			local Layout = function()
 				local Query = string.lower(Search.Text)
@@ -786,55 +1357,77 @@ M.Create = function(Options)
 				end
 
 				SearchHeight = #Options > 6 and 28 or 0
-				ListHeight = math.min(Count * 24, 96)
-				Search.Visible = Open and SearchHeight > 0
-				Holder.Position = UDim2.fromOffset(6, 34 + SearchHeight)
-				Holder.Size = UDim2.new(1, -12, 0, ListHeight)
+				ListHeight = math.min(math.max(Count, 1) * 24, 120)
+				Search.Visible = SearchHeight > 0
+				Holder.Position = UDim2.fromOffset(4, 4 + SearchHeight)
+				Holder.Size = UDim2.new(1, -8, 0, ListHeight)
 				Holder.CanvasSize = UDim2.fromOffset(0, Count * 24)
+				Popup.Size = UDim2.fromOffset(math.max(Header.AbsoluteSize.X / PopupScale.Scale, 140), 8 + SearchHeight + ListHeight)
 			end
 
-			local SetOpen = function(NewOpen)
-				Open = NewOpen
-
-				if (not Open) then
-					Search.Text = ""
-				end
+			local Place = function()
+				PopupScale.Scale = Scale.Scale
 
 				Layout()
 
+				local Corner = Header.AbsolutePosition
+				local Viewport = Screen.AbsoluteSize
+				local PopupWidth = Popup.Size.X.Offset * PopupScale.Scale
+				local PopupHeight = (8 + SearchHeight + ListHeight) * PopupScale.Scale
+				local Y = Corner.Y + Header.AbsoluteSize.Y + 4
+
+				if (Y + PopupHeight > Viewport.Y - 8) then
+					Y = math.max(8, Corner.Y - PopupHeight - 4)
+				end
+
+				local X = math.max(8, math.min(Corner.X, Viewport.X - PopupWidth - 8))
+
+				Popup.Position = UDim2.fromOffset(X, Y)
+			end
+
+			local Arrows = function(State)
 				for Index, Pixel in ipairs(Pixels) do
 					local Depth = 2 - math.abs(Index - 3)
-					local Offset = (Open and -Depth or Depth) * 2 - (Open and -1 or 1) * 2
+					local Offset = (State and -Depth or Depth) * 2 - (State and -1 or 1) * 2
 
 					Tween(Pixel, Motion.Smooth, { Position = UDim2.new(1, -20 + Index * 2, 0.5, Offset - 1) })
 				end
-
-				if (Open) then
-					Holder.Visible = true
-				end
-
-				local Animation = Tween(Frame, Motion.Smooth, { Size = UDim2.new(1, 0, 0, Open and 40 + SearchHeight + ListHeight or 34) })
-
-				Animation.Completed:Once(function()
-					Holder.Visible = Open
-				end)
 			end
 
-			local Set = function(Option, Silent)
-				if (Option ~= nil and not table.find(Options, Option)) then
+			local Close = nil
+
+			Close = function()
+				if (not Open) then
 					return
 				end
 
-				Selected = Option
-				Header.Text = Option == nil and "Select" or tostring(Option)
+				Open = false
+				Popup.Visible = false
+				Search.Text = ""
 
-				if (not Silent) then
-					Run(Callback, Selected)
+				if (ActivePopup == Close) then
+					ActivePopup = nil
 				end
+
+				if (ActivePopup == nil) then
+					Catcher.Visible = false
+				end
+
+				Arrows(false)
 			end
 
-			local Get = function()
-				return Selected
+			local OpenList = function()
+				ClosePopup()
+
+				Open = true
+				ActivePopup = Close
+				Catcher.Visible = true
+
+				Place()
+
+				Popup.Visible = true
+
+				Arrows(true)
 			end
 
 			local Build = function()
@@ -851,16 +1444,23 @@ M.Create = function(Options)
 					Item.Size = UDim2.new(1, -6, 0, 22)
 
 					ItemCleaner:Connect(Item.MouseEnter, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = Theme.Raised:Lerp(Color3.new(1, 1, 1), 0.1) })
+						Tween(Item, Motion.Fast, { BackgroundColor3 = (IsOn(Option) and Theme.Accent or Theme.Raised):Lerp(Color3.new(1, 1, 1), 0.1) })
 					end)
 
 					ItemCleaner:Connect(Item.MouseLeave, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = Theme.Raised })
+						Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Option) and Theme.Accent or Theme.Raised })
 					end)
 
 					ItemCleaner:Connect(Item.Activated, function()
-						SetOpen(false)
-						Set(Option)
+						if (Multi) then
+							Chosen[Option] = not Chosen[Option] or nil
+
+							Refresh()
+							Run(Callback, Get())
+						else
+							ClosePopup()
+							Set(Option)
+						end
 					end)
 
 					table.insert(Items, Item)
@@ -870,29 +1470,39 @@ M.Create = function(Options)
 			local SetOptions = function(NewOptions)
 				Options = table.clone(NewOptions)
 
-				if (Selected ~= nil and not table.find(Options, Selected)) then
-					Set(nil, true)
+				if (Multi) then
+					for Option in pairs(Chosen) do
+						if (not table.find(Options, Option)) then
+							Chosen[Option] = nil
+						end
+					end
+				elseif (Selected ~= nil and not table.find(Options, Selected)) then
+					Selected = nil
 				end
 
 				Build()
-				Layout()
+				Refresh()
 
 				if (Open) then
-					SetOpen(true)
+					Place()
 				end
 			end
 
 			Build()
-			Layout()
+			Refresh()
 
 			Connect(Search:GetPropertyChangedSignal("Text"), function()
 				if (Open) then
-					SetOpen(true)
+					Place()
 				end
 			end)
 
 			Connect(Header.Activated, function()
-				SetOpen(not Open)
+				if (Open) then
+					ClosePopup()
+				else
+					OpenList()
+				end
 			end)
 
 			Connect(Screen.Destroying, function()
@@ -904,6 +1514,7 @@ M.Create = function(Options)
 
 		Tab.AddTextbox = function(Value, Placeholder, Callback)
 			local Frame = Row(Page, Value)
+			Register(Frame, Value, "Row")
 
 			local Box = Instance.new("TextBox", Frame)
 			Box.Position = UDim2.new(1, -136, 0, 6)
@@ -944,6 +1555,7 @@ M.Create = function(Options)
 
 		Tab.AddKeybind = function(Value, Default, Callback)
 			local Frame = Row(Page, Value)
+			Register(Frame, Value, "Row")
 			local Key = Default
 			local Listening = false
 
@@ -954,6 +1566,12 @@ M.Create = function(Options)
 			Connect(KeyButton.Activated, function()
 				Listening = true
 				KeyButton.Text = "..."
+			end)
+
+			Connect(KeyButton.MouseButton2Click, function()
+				Listening = false
+				Key = nil
+				KeyButton.Text = "None"
 			end)
 
 			table.insert(Keybinds, function(Input, Processed)
@@ -989,6 +1607,7 @@ M.Create = function(Options)
 
 		Tab.AddProgress = function(Value, Default)
 			local Frame = Card(Page, 40)
+			Register(Frame, Value, "Row")
 			local Amount = 0
 
 			local Label = Text(Frame, Value, Fonts.Medium, 13, Theme.Text)
@@ -1019,15 +1638,93 @@ M.Create = function(Options)
 			return { Set = Set, Get = Get }
 		end
 
+		Tab.AddColorPicker = function(Value, Default, Callback)
+			local Frame = Row(Page, Value)
+			local Owner = Register(Frame, Value, "Row")
+			local Current = typeof(Default) == "Color3" and Default or Color3.new(1, 1, 1)
+			local Sliders = {}
+
+			local Swatch = Rect(Frame, Current, UDim2.fromOffset(34, 16), UDim2.new(1, -44, 0, 9))
+
+			Stroke(Swatch, Theme.Border)
+
+			local Hex = Instance.new("TextBox", Frame)
+			Hex.Position = UDim2.new(1, -126, 0, 6)
+			Hex.Size = UDim2.fromOffset(76, 22)
+			Hex.BackgroundColor3 = Theme.Raised
+			Hex.PlaceholderText = "#RRGGBB"
+			Hex.PlaceholderColor3 = Theme.Muted
+			Hex.ClearTextOnFocus = false
+			Hex.ClipsDescendants = true
+
+			Style(Hex, "", Fonts.Regular, 12, Theme.Text)
+
+			local HexStroke = Stroke(Hex, Theme.Border)
+
+			local Apply = function(Color)
+				Current = Color
+				Swatch.BackgroundColor3 = Color
+				Hex.Text = "#" .. Color:ToHex()
+			end
+
+			for _, Letter in ipairs({ "R", "G", "B" }) do
+				Sliders[Letter] = Tab.AddSlider(Letter, 0, 255, math.round(Current[Letter] * 255), 1, function()
+					Apply(Color3.fromRGB(Sliders.R.Get(), Sliders.G.Get(), Sliders.B.Get()))
+					Run(Callback, Current)
+				end, Owner)
+			end
+
+			local Set = function(Color, Silent)
+				if (typeof(Color) ~= "Color3") then
+					return
+				end
+
+				Apply(Color)
+
+				for _, Letter in ipairs({ "R", "G", "B" }) do
+					Sliders[Letter].Set(Color[Letter] * 255, true)
+				end
+
+				if (not Silent) then
+					Run(Callback, Current)
+				end
+			end
+
+			local Get = function()
+				return Current
+			end
+
+			Connect(Hex.Focused, function()
+				Tween(HexStroke, Motion.Fast, { Color = Theme.Accent })
+			end)
+
+			Connect(Hex.FocusLost, function()
+				Tween(HexStroke, Motion.Fast, { Color = Theme.Border })
+
+				local Typed = string.match(string.gsub(Hex.Text, "^%s*#?", ""), "^(%x%x%x%x%x%x)%s*$")
+
+				if (Typed) then
+					Set(Color3.fromHex(Typed))
+				else
+					Hex.Text = "#" .. Current:ToHex()
+				end
+			end)
+
+			Apply(Current)
+
+			return { Set = Set, Get = Get }
+		end
+
 		Tab.AddConfirmButton = function(Value, Callback)
 			local Object = Button(Page, Value, Theme.Raised)
 			Object.LayoutOrder = NextOrder()
 			Object.Size = UDim2.new(1, 0, 0, 30)
+			Register(Object, Value, "Button")
 
 			local Armed = false
 			local Token = 0
 
-			Hover(Object, Theme.Raised)
+			Hover(Object, "Raised")
 
 			local Reset = function()
 				Armed = false
@@ -1070,6 +1767,8 @@ M.Create = function(Options)
 		end
 
 		Connect(TabButton.Activated, Tab.Select)
+
+		table.insert(Tabs, { Select = Tab.Select, Button = TabButton, Refresh = RefreshPage })
 
 		return Tab
 	end
@@ -1135,13 +1834,13 @@ M.Create = function(Options)
 	Question.BackgroundTransparency = 1
 	Question.TextWrapped = true
 
-	Style(Question, "Close M-x64?", Fonts.Bold, 14, Theme.Text)
+	Style(Question, `Close {Brand.Name}?`, Fonts.Bold, 14, Theme.Text)
 
 	local CreateModalButton = function(Text, Offset, Color)
 		local Button = Instance.new("TextButton", Modal)
 		Button.Position = UDim2.fromOffset(Offset, 60)
 		Button.Size = UDim2.fromOffset(102, 28)
-		Button.BackgroundColor3 = Color
+		Button.BackgroundColor3 = Theme[Color]
 		Button.AutoButtonColor = false
 
 		Style(Button, Text, Fonts.Medium, 14, Theme.Text)
@@ -1150,16 +1849,20 @@ M.Create = function(Options)
 		return Button
 	end
 
-	local CancelButton = CreateModalButton("Cancel", 12, Theme.Raised)
-	local ConfirmButton = CreateModalButton("Close", 126, Theme.Danger)
+	local CancelButton = CreateModalButton("Cancel", 12, "Raised")
+	local ConfirmButton = CreateModalButton("Close", 126, "Danger")
 
+	local MinWidth = 380
+	local MinHeight = 260
+	local WinW = Width
+	local WinH = Height
 	local Home = Main.Position
 	local Minimized = false
 	local Maximized = false
 	local FitScale = 1
 
 	local MinimizeOffset = function()
-		return UDim2.fromOffset(0, (Height - BarHeight) / 2 * FitScale)
+		return UDim2.fromOffset(0, (WinH - BarHeight) / 2 * FitScale)
 	end
 
 	local ApplyLayout = function(Instant)
@@ -1169,16 +1872,16 @@ M.Create = function(Options)
 			return
 		end
 
-		FitScale = math.min(1, (Viewport.X - 24) / Width, (Viewport.Y - 24) / Height)
+		FitScale = math.min(1, (Viewport.X - 24) / WinW, (Viewport.Y - 24) / WinH)
 
-		local Size = UDim2.fromOffset(Width, Height)
+		local Size = UDim2.fromOffset(WinW, WinH)
 		local Position = Home
 
 		if (Maximized) then
 			Size = UDim2.fromOffset((Viewport.X - 48) / FitScale, (Viewport.Y - 48) / FitScale)
 			Position = UDim2.fromScale(0.5, 0.5)
 		elseif (Minimized) then
-			Size = UDim2.fromOffset(Width, BarHeight)
+			Size = UDim2.fromOffset(WinW, BarHeight)
 			Position = Home - MinimizeOffset()
 		end
 
@@ -1198,8 +1901,11 @@ M.Create = function(Options)
 	end
 
 	local SetState = function(NewMinimized, NewMaximized)
+		ClosePopup()
+
 		Minimized = NewMinimized
 		Maximized = NewMaximized
+		Grip.Visible = not (NewMinimized or NewMaximized)
 
 		if (not Minimized) then
 			SetBodyVisible(true)
@@ -1266,6 +1972,27 @@ M.Create = function(Options)
 		end)
 	end
 
+	Connect(InputService.InputBegan, function(Input)
+		if (Input.UserInputType ~= Enum.UserInputType.Keyboard or Closing or not Ready) then
+			return
+		end
+
+		if (Input.KeyCode == Enum.KeyCode.Escape) then
+			if (ActivePopup) then
+				ClosePopup()
+			elseif (Confirming) then
+				SetConfirm(false)
+			elseif (SearchBox:IsFocused()) then
+				SearchBox.Text = ""
+				SearchBox:ReleaseFocus()
+			end
+		elseif (Input.KeyCode == Enum.KeyCode.F and (InputService:IsKeyDown(Enum.KeyCode.LeftControl) or InputService:IsKeyDown(Enum.KeyCode.RightControl)) and Main.Visible and not Minimized and not Confirming) then
+			task.defer(function()
+				SearchBox:CaptureFocus()
+			end)
+		end
+	end)
+
 	Connect(CloseButton.Activated, function()
 		SetConfirm(true)
 	end)
@@ -1327,7 +2054,7 @@ M.Create = function(Options)
 		local Viewport = Screen.AbsoluteSize
 		local BaseX = StartHome.X.Scale * Viewport.X + StartHome.X.Offset
 		local BaseY = StartHome.Y.Scale * Viewport.Y + StartHome.Y.Offset
-		local Half = Height / 2 * FitScale
+		local Half = WinH / 2 * FitScale
 		local X = math.clamp(BaseX + Delta.X, 40, math.max(40, Viewport.X - 40))
 		local Y = math.clamp(BaseY + Delta.Y, Half, math.max(Half, Viewport.Y + Half - BarHeight * FitScale))
 
@@ -1342,6 +2069,59 @@ M.Create = function(Options)
 
 		if (Input == DragInput or Input.UserInputType == Enum.UserInputType.MouseButton1) then
 			DragInput = nil
+		end
+	end)
+
+	local ResizeInput = nil
+	local ResizeStart = nil
+	local ResizeBase = nil
+	local ResizeSize = nil
+
+	Connect(Grip.InputBegan, function(Input)
+		if (ResizeInput or Confirming or Closing or Minimized or Maximized or not IsPress(Input)) then
+			return
+		end
+
+		ClosePopup()
+
+		ResizeInput = Input
+		ResizeStart = Input.Position
+		ResizeBase = Home
+		ResizeSize = Vector2.new(WinW, WinH)
+	end)
+
+	Connect(InputService.InputChanged, function(Input)
+		if (not ResizeInput) then
+			return
+		end
+
+		local IsMouse = ResizeInput.UserInputType == Enum.UserInputType.MouseButton1
+			and Input.UserInputType == Enum.UserInputType.MouseMovement
+
+		if (not (IsMouse or Input == ResizeInput)) then
+			return
+		end
+
+		local Viewport = Screen.AbsoluteSize
+		local Delta = (Input.Position - ResizeStart) / FitScale
+		local NewWidth = math.clamp(ResizeSize.X + Delta.X, MinWidth, math.max(MinWidth, (Viewport.X - 24) / FitScale))
+		local NewHeight = math.clamp(ResizeSize.Y + Delta.Y, MinHeight, math.max(MinHeight, (Viewport.Y - 24) / FitScale))
+
+		WinW = NewWidth
+		WinH = NewHeight
+		Home = UDim2.new(
+			ResizeBase.X.Scale,
+			ResizeBase.X.Offset + (WinW - ResizeSize.X) * FitScale / 2,
+			ResizeBase.Y.Scale,
+			ResizeBase.Y.Offset + (WinH - ResizeSize.Y) * FitScale / 2
+		)
+
+		ApplyLayout(true)
+	end)
+
+	Connect(InputService.InputEnded, function(Input)
+		if (ResizeInput and (Input == ResizeInput or Input.UserInputType == Enum.UserInputType.MouseButton1)) then
+			ResizeInput = nil
 		end
 	end)
 
@@ -1393,7 +2173,7 @@ M.Create = function(Options)
 		return Label
 	end
 
-	SplashText(`M-x64  <font color="#{Theme.Danger:ToHex()}" size="11">BETA</font>`, Fonts.Bold, 20, Theme.Text, UDim2.fromOffset(18, 16))
+	SplashText(BrandMarkup(false), Fonts.Bold, 20, Theme.Text, UDim2.fromOffset(18, 16))
 
 	local Status = SplashText("", Fonts.Regular, 12, Theme.Muted, UDim2.fromOffset(18, 46))
 
@@ -1464,7 +2244,7 @@ M.Create = function(Options)
 		Heading.Position = UDim2.fromOffset(12, 0)
 		Heading.Size = UDim2.new(1, -110, 0, BarHeight)
 		Heading.RichText = true
-		Heading.Text = `M-x64  <font color="#{Theme.Muted:ToHex()}" size="11">v{M.Version}</font>  <font color="#{Theme.Danger:ToHex()}" size="11">BETA</font>`
+		Heading.Text = BrandMarkup(true)
 
 		local Badge = Text(Panel, "LOCKED", Fonts.Medium, 11, Theme.Muted)
 		Badge.Position = UDim2.new(1, -96, 0, 0)
@@ -1507,7 +2287,7 @@ M.Create = function(Options)
 		Feedback.TextTruncate = Enum.TextTruncate.AtEnd
 
 		local Action = function(Value, Y, Color)
-			local Object = Button(Panel, Value, Color)
+			local Object = Button(Panel, Value, Theme[Color])
 			Object.Position = UDim2.fromOffset(10, Y)
 			Object.Size = UDim2.new(1, -20, 0, 30)
 			Hover(Object, Color)
@@ -1515,8 +2295,8 @@ M.Create = function(Options)
 			return Object
 		end
 
-		local Submit = Action("Unlock", 142, Theme.Accent)
-		local Link = HasLink and Action("Get a key", 178, Theme.Raised) or nil
+		local Submit = Action("Unlock", 142, "Accent")
+		local Link = HasLink and Action("Get a key", 178, "Raised") or nil
 
 		local Cancel = Button(Panel, "", Theme.Raised)
 		Cancel.Position = UDim2.new(1, -30, 0, 2)
@@ -1926,6 +2706,11 @@ M.Create = function(Options)
 		Hit.ZIndex = 5
 		Hit.Activated:Connect(Dismiss)
 
+		local Bar = Rect(Toast, Colors[Type] or Theme.Danger, UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
+		Bar.BackgroundTransparency = 0.45
+
+		Tween(Bar, TweenInfo.new(Duration or 3, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+
 		Tween(Toast, Motion.Smooth, { Position = UDim2.new() })
 
 		task.delay(Duration or 3, Dismiss)
@@ -1936,11 +2721,48 @@ M.Create = function(Options)
 			return
 		end
 
+		ClosePopup()
+
 		DragInput = nil
 		Main.Visible = Visible
 
 		Tween(Blur, Motion.Fast, { Size = (Visible and BlurEnabled and not Minimized) and BlurSize or 0 })
 	end
+
+	local ApplySearch = function()
+		SearchQuery = string.lower(string.match(SearchBox.Text, "^%s*(.-)%s*$"))
+
+		local First = nil
+		local CurrentFound = false
+
+		for _, Entry in ipairs(Tabs) do
+			local Found = Entry.Refresh()
+
+			Entry.Button.Visible = Found
+
+			if (Found and not First) then
+				First = Entry
+			end
+
+			if (Found and Current and Current.Button == Entry.Button) then
+				CurrentFound = true
+			end
+		end
+
+		if (SearchQuery ~= "" and not CurrentFound and First) then
+			First.Select()
+		end
+	end
+
+	Connect(SearchBox:GetPropertyChangedSignal("Text"), ApplySearch)
+
+	Connect(SearchBox.Focused, function()
+		Tween(SearchStroke, Motion.Fast, { Color = Theme.Accent })
+	end)
+
+	Connect(SearchBox.FocusLost, function()
+		Tween(SearchStroke, Motion.Fast, { Color = Theme.Border })
+	end)
 
 	local Info = AddTab("Info")
 	Info.Button.LayoutOrder = 1000000
@@ -1949,7 +2771,7 @@ M.Create = function(Options)
 	local LatestVersion = Options and Options.LatestVersion
 
 	Info.AddSection("Interface")
-	Info.AddText(`Version {M.Version} BETA`)
+	Info.AddText(`M-x64 {M.Version} BETA`)
 
 	if (LatestVersion and LatestVersion ~= M.Version) then
 		Info.AddText(`Update available: {LatestVersion}`)
@@ -1989,11 +2811,96 @@ M.Create = function(Options)
 		SetVisible(not Main.Visible)
 
 		if (not Main.Visible) then
-			Notify("M-x64 hidden", `Press {HideKey.Get().Name} to show it again.`)
+			local Bound = HideKey.Get()
+
+			Notify(`{Brand.Name} hidden`, Bound and `Press {Bound.Name} to show it again.` or "Use your show / hide key to bring it back.")
 		end
 	end)
 
 	Track("Keybind", "Info/ShowHide", HideKey)
+
+	Info.AddSection("Theme")
+
+	local EditKey = "Accent"
+	local Picker = nil
+
+	Info.AddDropdown("Preset", PresetNames, function(Name)
+		local Preset = Presets[Name]
+
+		if (Preset) then
+			ApplyTheme(Preset)
+			Picker.Set(Theme[EditKey], true)
+		end
+	end)
+
+	local ColorDropdown = Info.AddDropdown("Color", { "Accent", "Danger", "Background", "Surface", "Raised", "Border", "Text", "Muted" }, function(Key)
+		EditKey = Key
+
+		Picker.Set(Theme[Key], true)
+	end)
+
+	ColorDropdown.Set("Accent", true)
+
+	Picker = Info.AddColorPicker("Value", Theme.Accent, function(Color)
+		ApplyTheme({ [EditKey] = Color })
+	end)
+
+	Info.AddButton("Reset theme", function()
+		ApplyTheme(InitialTheme)
+		Picker.Set(Theme[EditKey], true)
+	end)
+
+	local ThemeElement = {}
+
+	ThemeElement.Get = function()
+		local Result = {}
+
+		for _, Key in ipairs(ThemeKeys) do
+			Result[Key] = Theme[Key]:ToHex()
+		end
+
+		return Result
+	end
+
+	ThemeElement.Set = function(Value)
+		if (type(Value) ~= "table") then
+			return
+		end
+
+		local Colors = {}
+
+		for Key, Hex in pairs(Value) do
+			if (type(Hex) == "string" and Theme[Key] ~= nil) then
+				local Success, Color = pcall(Color3.fromHex, Hex)
+
+				if (Success and typeof(Color) == "Color3") then
+					Colors[Key] = Color
+				end
+			end
+		end
+
+		ApplyTheme(Colors)
+		Picker.Set(Theme[EditKey], true)
+	end
+
+	Track("Theme", "Theme", ThemeElement)
+
+	local WindowElement = {}
+
+	WindowElement.Get = function()
+		return { WinW, WinH }
+	end
+
+	WindowElement.Set = function(Value)
+		if (type(Value) == "table" and type(Value[1]) == "number" and type(Value[2]) == "number") then
+			WinW = math.clamp(Value[1], MinWidth, 1400)
+			WinH = math.clamp(Value[2], MinHeight, 900)
+
+			ApplyLayout(true)
+		end
+	end
+
+	Track("Window", "Window", WindowElement)
 
 	if (ConfigName) then
 		Info.AddSection("Config")
@@ -2062,7 +2969,11 @@ M.Create = function(Options)
 		}
 
 		Api.Section = function(Props)
-			return Tab.AddSection(Props.Text)
+			return Tab.AddSection(Props.Text, Props.Collapsible, Props.Open)
+		end
+
+		Api.Divider = function()
+			Tab.AddDivider()
 		end
 
 		Api.Label = function(Props)
@@ -2070,7 +2981,7 @@ M.Create = function(Options)
 		end
 
 		Api.Button = function(Props)
-			return Tab.AddButton(Props.Text, Props.Callback)
+			return Tab.AddButton(Props.Text, Props.Callback, Props.Description)
 		end
 
 		Api.ConfirmButton = function(Props)
@@ -2086,7 +2997,7 @@ M.Create = function(Options)
 		end
 
 		Api.Dropdown = function(Props)
-			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Props.Callback)
+			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Props.Callback, Props.Multi)
 
 			Element.Set(Props.Default, true)
 
@@ -2109,6 +3020,10 @@ M.Create = function(Options)
 			return Tab.AddProgress(Props.Text, Props.Default)
 		end
 
+		Api.ColorPicker = function(Props)
+			return Track("ColorPicker", Flag(Props), Tab.AddColorPicker(Props.Text, Props.Default, Props.Callback), Props.Save)
+		end
+
 		return Api
 	end
 
@@ -2117,7 +3032,7 @@ M.Create = function(Options)
 	end
 
 	Interface.Notify = function(Props)
-		Notify(Props.Title or "M-x64", Props.Text or "", Props.Duration, Props.Type)
+		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type)
 	end
 
 	Interface.OnClose = function(Callback)
@@ -2130,7 +3045,7 @@ M.Create = function(Options)
 
 	local MainTab = nil
 
-	for _, Kind in ipairs({ "Section", "Label", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress" }) do
+	for _, Kind in ipairs({ "Section", "Label", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
 		Interface[Kind] = function(Props)
 			if (not MainTab) then
 				MainTab = Interface.Tab({ Name = "Main" })
