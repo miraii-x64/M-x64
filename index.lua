@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.16.0"
+M.Version = "0.17.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -290,6 +290,145 @@ M.Create = function(Options)
 
 	local Line = Rect(Content, Theme.Border, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(120, 0))
 	Line.BackgroundTransparency = 0.4
+
+	local ConfigName = Options.Config == true and tostring(game.PlaceId) or (type(Options.Config) == "string" and Options.Config or nil)
+	local FilesSupported = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function"
+	local SafeName = string.gsub(ConfigName or tostring(game.PlaceId), "[^%w%-_]", "_")
+	local ConfigPath = `M-x64/{SafeName}.json`
+	local KeyPath = `M-x64/{SafeName}.key`
+	local ConfigEnabled = ConfigName ~= nil and FilesSupported
+	local Saved = {}
+	local Entries = {}
+	local Pending = {}
+	local LastWritten = nil
+
+	local ReadFile = function(Path)
+		if (not FilesSupported) then
+			return nil
+		end
+
+		local Success, Body = pcall(function()
+			if (isfile(Path)) then
+				return readfile(Path)
+			end
+
+			return nil
+		end)
+
+		return Success and Body or nil
+	end
+
+	local WriteFile = function(Path, Body)
+		if (not FilesSupported) then
+			return false
+		end
+
+		return (pcall(function()
+			if (not isfolder("M-x64")) then
+				makefolder("M-x64")
+			end
+
+			writefile(Path, Body)
+		end))
+	end
+
+	if (ConfigEnabled) then
+		local Body = ReadFile(ConfigPath)
+		local Success, Data = pcall(function()
+			return HttpService:JSONDecode(Body)
+		end)
+
+		if (Success and type(Data) == "table") then
+			Saved = Data
+		end
+	end
+
+	local Serialize = function(Entry)
+		local Value = Entry.Element.Get()
+
+		if (Entry.Kind == "Keybind") then
+			return Value and Value.Name or ""
+		end
+
+		return Value
+	end
+
+	local Restore = function(Entry, Value)
+		local Kind = Entry.Kind
+		local Set = Entry.Element.Set
+
+		if (Kind == "Toggle" and type(Value) == "boolean") then
+			Set(Value)
+		elseif (Kind == "Slider" and type(Value) == "number") then
+			Set(Value)
+		elseif (Kind == "Textbox" and type(Value) == "string") then
+			Set(Value)
+		elseif (Kind == "Dropdown" and Value ~= nil) then
+			Set(Value)
+		elseif (Kind == "Keybind" and type(Value) == "string") then
+			if (Value == "") then
+				Set(nil)
+			else
+				local Success, KeyCode = pcall(function()
+					return Enum.KeyCode[Value]
+				end)
+
+				if (Success) then
+					Set(KeyCode)
+				end
+			end
+		end
+	end
+
+	local Track = function(Kind, Flag, Element, Save)
+		if (not ConfigEnabled or Save == false) then
+			return Element
+		end
+
+		local Id = Flag
+		local Count = 1
+
+		while (Entries[Id]) do
+			Count += 1
+			Id = `{Flag}#{Count}`
+		end
+
+		local Entry = { Kind = Kind, Element = Element }
+		Entry.Default = Serialize(Entry)
+		Entries[Id] = Entry
+
+		local Load = function()
+			if (Saved[Id] ~= nil) then
+				Restore(Entry, Saved[Id])
+			end
+		end
+
+		if (Ready) then
+			Load()
+		else
+			table.insert(Pending, Load)
+		end
+
+		return Element
+	end
+
+	local SaveConfig = function()
+		if (not ConfigEnabled or not Ready) then
+			return
+		end
+
+		for Id, Entry in pairs(Entries) do
+			Saved[Id] = Serialize(Entry)
+		end
+
+		local Success, Body = pcall(function()
+			return HttpService:JSONEncode(Saved)
+		end)
+
+		if (Success and Body ~= LastWritten and WriteFile(ConfigPath, Body)) then
+			LastWritten = Body
+		end
+	end
 
 	local Keybinds = {}
 	local Order = 0
@@ -1201,6 +1340,7 @@ M.Create = function(Options)
 	end)
 
 	Connect(Screen.Destroying, function()
+		SaveConfig()
 		Closed = true
 		Cleaner:Clean()
 		Blur:Destroy()
@@ -1535,6 +1675,10 @@ M.Create = function(Options)
 			Attempt += 1
 
 			if (Valid) then
+				if (System.Remember) then
+					WriteFile(KeyPath, Key)
+				end
+
 				Submit.Text = "Unlocked"
 				Badge.Text = "OPEN"
 				Show("Key accepted", Theme.Text, Theme.Text)
@@ -1542,6 +1686,10 @@ M.Create = function(Options)
 				Accepted = true
 
 				return
+			end
+
+			if (Reached and System.Remember and ReadFile(KeyPath) == Key) then
+				WriteFile(KeyPath, "")
 			end
 
 			Submit.Text = "Unlock"
@@ -1606,6 +1754,13 @@ M.Create = function(Options)
 			Screen:Destroy()
 		end)
 
+		local Remembered = System.Remember and ReadFile(KeyPath) or nil
+
+		if (type(Remembered) == "string" and Remembered ~= "") then
+			Box.Text = Remembered
+			task.spawn(Try)
+		end
+
 		while (not Accepted and Screen.Parent) do
 			task.wait(0.1)
 		end
@@ -1663,6 +1818,24 @@ M.Create = function(Options)
 		Splash:Destroy()
 
 		Ready = true
+
+		for _, Load in ipairs(Pending) do
+			task.spawn(Load)
+		end
+
+		table.clear(Pending)
+
+		if (ConfigEnabled) then
+			task.spawn(function()
+				while (Screen.Parent) do
+					task.wait(1)
+
+					if (Screen.Parent) then
+						SaveConfig()
+					end
+				end
+			end)
+		end
 
 		Main.Visible = true
 
@@ -1792,11 +1965,11 @@ M.Create = function(Options)
 
 	Info.AddSection("Tools")
 
-	Info.AddToggle("Blur", true, function(State)
+	Track("Toggle", "Info/Blur", Info.AddToggle("Blur", true, function(State)
 		BlurEnabled = State
 
-		Tween(Blur, Motion.Fast, { Size = (State and not Minimized) and BlurSize or 0 })
-	end)
+		Tween(Blur, Motion.Fast, { Size = (State and Main.Visible and not Minimized) and BlurSize or 0 })
+	end))
 
 	local HideKey
 
@@ -1807,6 +1980,37 @@ M.Create = function(Options)
 			Notify("M-x64 hidden", `Press {HideKey.Get().Name} to show it again.`)
 		end
 	end)
+
+	Track("Keybind", "Info/ShowHide", HideKey)
+
+	if (ConfigName) then
+		Info.AddSection("Config")
+
+		if (FilesSupported) then
+			Info.AddText("Your settings are saved automatically.")
+			Info.AddConfirmButton("Reset config", function()
+				if (not Ready or Closing) then
+					return
+				end
+
+				for _, Entry in pairs(Entries) do
+					if (Entry.Kind == "Dropdown" and Entry.Default == nil) then
+						Entry.Element.Set(nil)
+					else
+						Restore(Entry, Entry.Default)
+					end
+				end
+
+				table.clear(Saved)
+				SaveConfig()
+				Notify("Config reset", "Everything is back to default.", 3, "Success")
+			end)
+		else
+			Info.AddText("Saving isn't supported here.")
+		end
+
+		Info.AddSection("Other")
+	end
 
 	Info.AddButton("Fix interface", function()
 		if (Closing) then
@@ -1836,7 +2040,11 @@ M.Create = function(Options)
 		Destroy = Close,
 	}
 
-	local Wrap = function(Tab)
+	local Wrap = function(Tab, TabName)
+		local Flag = function(Props)
+			return Props.Flag or `{TabName}/{Props.Text}`
+		end
+
 		local Api = {
 			Select = Tab.Select,
 		}
@@ -1858,11 +2066,11 @@ M.Create = function(Options)
 		end
 
 		Api.Toggle = function(Props)
-			return Tab.AddToggle(Props.Text, Props.Default, Props.Callback)
+			return Track("Toggle", Flag(Props), Tab.AddToggle(Props.Text, Props.Default, Props.Callback), Props.Save)
 		end
 
 		Api.Slider = function(Props)
-			return Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Props.Callback)
+			return Track("Slider", Flag(Props), Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Props.Callback), Props.Save)
 		end
 
 		Api.Dropdown = function(Props)
@@ -1870,7 +2078,7 @@ M.Create = function(Options)
 
 			Element.Set(Props.Default, true)
 
-			return Element
+			return Track("Dropdown", Flag(Props), Element, Props.Save)
 		end
 
 		Api.Textbox = function(Props)
@@ -1878,11 +2086,11 @@ M.Create = function(Options)
 
 			Element.Set(Props.Default or "", true)
 
-			return Element
+			return Track("Textbox", Flag(Props), Element, Props.Save)
 		end
 
 		Api.Keybind = function(Props)
-			return Tab.AddKeybind(Props.Text, Props.Default, Props.Callback)
+			return Track("Keybind", Flag(Props), Tab.AddKeybind(Props.Text, Props.Default, Props.Callback), Props.Save)
 		end
 
 		Api.Progress = function(Props)
@@ -1893,7 +2101,7 @@ M.Create = function(Options)
 	end
 
 	Interface.Tab = function(Props)
-		return Wrap(AddTab(Props.Name, Props.Icon))
+		return Wrap(AddTab(Props.Name, Props.Icon), Props.Name)
 	end
 
 	Interface.Notify = function(Props)
