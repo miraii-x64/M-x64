@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.19.0"
+M.Version = "0.20.1"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -15,7 +15,7 @@ local DefaultTheme = {
 	Raised = Color3.fromRGB(46, 39, 43),
 	Border = Color3.fromRGB(70, 56, 62),
 	Text = Color3.fromRGB(236, 230, 232),
-	Muted = Color3.fromRGB(148, 136, 141),
+	Muted = Color3.fromRGB(168, 156, 161),
 	Accent = Color3.fromRGB(142, 20, 48),
 	Danger = Color3.fromRGB(176, 28, 60),
 	Success = Color3.fromRGB(70, 140, 95),
@@ -23,69 +23,39 @@ local DefaultTheme = {
 }
 
 local Presets = {
-	Bordeaux = {
+	["Red Velvet"] = {
 		Background = Color3.fromRGB(10, 9, 11),
 		Surface = Color3.fromRGB(24, 20, 23),
 		Raised = Color3.fromRGB(46, 39, 43),
 		Border = Color3.fromRGB(70, 56, 62),
 		Text = Color3.fromRGB(236, 230, 232),
-		Muted = Color3.fromRGB(148, 136, 141),
+		Muted = Color3.fromRGB(168, 156, 161),
 		Accent = Color3.fromRGB(142, 20, 48),
 		Danger = Color3.fromRGB(176, 28, 60),
 	},
-	Ocean = {
-		Background = Color3.fromRGB(8, 10, 14),
-		Surface = Color3.fromRGB(17, 23, 31),
-		Raised = Color3.fromRGB(31, 42, 55),
-		Border = Color3.fromRGB(45, 64, 84),
-		Text = Color3.fromRGB(228, 234, 240),
-		Muted = Color3.fromRGB(128, 146, 163),
-		Accent = Color3.fromRGB(28, 95, 160),
-		Danger = Color3.fromRGB(40, 130, 200),
+	Gold = {
+		Background = Color3.fromRGB(12, 11, 8),
+		Surface = Color3.fromRGB(26, 23, 16),
+		Raised = Color3.fromRGB(48, 42, 27),
+		Border = Color3.fromRGB(78, 67, 38),
+		Text = Color3.fromRGB(242, 236, 220),
+		Muted = Color3.fromRGB(176, 164, 132),
+		Accent = Color3.fromRGB(184, 140, 28),
+		Danger = Color3.fromRGB(224, 176, 52),
 	},
-	Forest = {
-		Background = Color3.fromRGB(9, 12, 10),
-		Surface = Color3.fromRGB(18, 25, 20),
-		Raised = Color3.fromRGB(33, 46, 36),
-		Border = Color3.fromRGB(50, 71, 56),
-		Text = Color3.fromRGB(229, 236, 230),
-		Muted = Color3.fromRGB(130, 150, 134),
-		Accent = Color3.fromRGB(36, 115, 66),
-		Danger = Color3.fromRGB(52, 150, 86),
-	},
-	Violet = {
-		Background = Color3.fromRGB(11, 9, 14),
-		Surface = Color3.fromRGB(22, 19, 28),
-		Raised = Color3.fromRGB(40, 35, 52),
-		Border = Color3.fromRGB(62, 54, 82),
-		Text = Color3.fromRGB(234, 230, 240),
-		Muted = Color3.fromRGB(141, 134, 158),
-		Accent = Color3.fromRGB(96, 48, 160),
-		Danger = Color3.fromRGB(140, 70, 200),
-	},
-	Amber = {
-		Background = Color3.fromRGB(13, 11, 8),
-		Surface = Color3.fromRGB(27, 22, 16),
-		Raised = Color3.fromRGB(48, 40, 28),
-		Border = Color3.fromRGB(74, 62, 44),
-		Text = Color3.fromRGB(240, 234, 224),
-		Muted = Color3.fromRGB(153, 141, 122),
-		Accent = Color3.fromRGB(170, 100, 20),
-		Danger = Color3.fromRGB(210, 130, 30),
-	},
-	Slate = {
-		Background = Color3.fromRGB(10, 10, 11),
-		Surface = Color3.fromRGB(23, 23, 25),
-		Raised = Color3.fromRGB(42, 42, 46),
-		Border = Color3.fromRGB(66, 66, 72),
-		Text = Color3.fromRGB(235, 235, 238),
-		Muted = Color3.fromRGB(145, 145, 152),
-		Accent = Color3.fromRGB(88, 88, 98),
-		Danger = Color3.fromRGB(150, 150, 162),
+	["Emerald Green"] = {
+		Background = Color3.fromRGB(8, 12, 10),
+		Surface = Color3.fromRGB(16, 25, 20),
+		Raised = Color3.fromRGB(28, 45, 36),
+		Border = Color3.fromRGB(42, 72, 56),
+		Text = Color3.fromRGB(226, 238, 230),
+		Muted = Color3.fromRGB(144, 172, 154),
+		Accent = Color3.fromRGB(16, 128, 84),
+		Danger = Color3.fromRGB(32, 168, 112),
 	},
 }
 
-local PresetNames = { "Bordeaux", "Ocean", "Forest", "Violet", "Amber", "Slate" }
+local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
 
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
@@ -97,12 +67,13 @@ local Fonts = {
 
 local Width = 560
 local Height = 370
-local BarHeight = 32
+local BarHeight = 28
 local BlurSize = 18
 
 local Motion = {
 	Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 	Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+	Spring = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 	Exit = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
 }
 
@@ -354,18 +325,49 @@ M.Create = function(Options)
 	Screen.DisplayOrder = 10
 	Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
+	local ShadowLayers = {}
+
+	for Index = 1, 3 do
+		local Layer = Rect(Screen, Color3.new(0, 0, 0), UDim2.fromOffset(Width, Height))
+		Layer.Name = "Shadow"
+		Layer.BackgroundTransparency = ({ 0.9, 0.93, 0.96 })[Index]
+		Layer.ZIndex = 0
+
+		table.insert(ShadowLayers, Layer)
+	end
+
 	local Main = Rect(Screen, Theme.Background, UDim2.fromOffset(Width, Height), UDim2.fromScale(0.5, 0.5))
 	Main.Name = "Main"
 	Main.AnchorPoint = Vector2.new(0.5, 0.5)
-	Main.BackgroundTransparency = 0.24
+	Main.BackgroundTransparency = 0.14
 	Main.ClipsDescendants = true
 	Main.Active = true
+
 
 	Stroke(Main, Theme.Border)
 
 	local Scale = Instance.new("UIScale", Main)
 
 	local ActivePopup = nil
+
+	local SyncShadow = function()
+		local Factor = Scale.Scale
+
+		for Index, Layer in ipairs(ShadowLayers) do
+			local Grow = Index * 4
+
+			Layer.Visible = Main.Visible
+			Layer.AnchorPoint = Main.AnchorPoint
+			Layer.Position = Main.Position + UDim2.fromOffset(0, 6)
+			Layer.Size = UDim2.fromOffset(Main.Size.X.Offset * Factor + Grow * 2, Main.Size.Y.Offset * Factor + Grow * 2)
+		end
+	end
+
+	Main:GetPropertyChangedSignal("Position"):Connect(SyncShadow)
+	Main:GetPropertyChangedSignal("Size"):Connect(SyncShadow)
+	Main:GetPropertyChangedSignal("Visible"):Connect(SyncShadow)
+	Scale:GetPropertyChangedSignal("Scale"):Connect(SyncShadow)
+	SyncShadow()
 
 	local ClosePopup = function()
 		local Close = ActivePopup
@@ -408,7 +410,7 @@ M.Create = function(Options)
 	TitleBar.ZIndex = 2
 
 
-	local Divider = Rect(Main, Theme.Danger, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
+	local Divider = Rect(Main, Theme.Border, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
 	Divider.ZIndex = 3
 
 	local DragArea = Instance.new("TextButton", TitleBar)
@@ -523,7 +525,7 @@ M.Create = function(Options)
 	local CreateControl = function(Name, Offset, Color)
 		local Button = Instance.new("TextButton", TitleBar)
 		Button.Name = Name
-		Button.Position = UDim2.new(1, -Offset, 0, 6)
+		Button.Position = UDim2.new(1, -Offset, 0, 4)
 		Button.Size = UDim2.fromOffset(20, 20)
 		Button.BackgroundTransparency = 1
 		Button.Text = ""
@@ -593,6 +595,11 @@ M.Create = function(Options)
 	SearchBox.ClipsDescendants = true
 
 	Style(SearchBox, "", Fonts.Regular, 12, Theme.Text)
+	SearchBox.TextXAlignment = Enum.TextXAlignment.Left
+
+	local SearchPadding = Instance.new("UIPadding", SearchBox)
+	SearchPadding.PaddingLeft = UDim.new(0, 8)
+	SearchPadding.PaddingRight = UDim.new(0, 8)
 
 	local SearchStroke = Stroke(SearchBox, Theme.Border)
 
@@ -808,26 +815,23 @@ M.Create = function(Options)
 	local Card = function(Page, CardHeight)
 		local Frame = Rect(Page, Theme.Surface, UDim2.new(1, 0, 0, CardHeight))
 		Frame.LayoutOrder = NextOrder()
-		Frame.BackgroundTransparency = 0.45
+		Frame.BackgroundTransparency = 0.25
 
-		local Border = Stroke(Frame, Theme.Border)
-		Border.Transparency = 0.6
-
-		OnHover(Frame, Border, function()
-			return { Transparency = 0, Color = Theme.Muted }
+		OnHover(Frame, Frame, function()
+			return { BackgroundColor3 = Theme.Raised }
 		end, function()
-			return { Transparency = 0.6, Color = Theme.Border }
+			return { BackgroundColor3 = Theme.Surface }
 		end)
 
 		return Frame
 	end
 
 	local Row = function(Page, Name)
-		local Frame = Card(Page, 34)
+		local Frame = Card(Page, 36)
 
-		local Label = Text(Frame, Name, Fonts.Medium, 13, Theme.Text)
+		local Label = Text(Frame, Name, Fonts.Medium, 14, Theme.Text)
 		Label.Position = UDim2.fromOffset(10, 0)
-		Label.Size = UDim2.new(1, -150, 0, 34)
+		Label.Size = UDim2.new(1, -150, 0, 36)
 		Label.TextTruncate = Enum.TextTruncate.AtEnd
 
 		return Frame
@@ -852,7 +856,7 @@ M.Create = function(Options)
 		Page.ScrollBarImageColor3 = Theme.Border
 		Page.Visible = false
 
-		List(Page, 6, 10)
+		List(Page, 8, 12)
 
 		local Registry = {}
 
@@ -929,6 +933,7 @@ M.Create = function(Options)
 
 		local Indicator = Rect(TabButton, Theme.Danger, UDim2.fromOffset(2, 0), UDim2.fromScale(0, 0.5))
 		Indicator.AnchorPoint = Vector2.new(0, 0.5)
+		Indicator.Visible = false
 		local Caption = Text(TabButton, Name, Fonts.Medium, 12, Theme.Muted)
 		Caption.Position = UDim2.fromOffset(Icon and 30 or 10, 0)
 		Caption.Size = UDim2.new(1, Icon and -34 or -14, 1, 0)
@@ -982,9 +987,9 @@ M.Create = function(Options)
 				Label.AutoButtonColor = false
 			end
 
-			Style(Label, "", Fonts.Bold, 13, Theme.Text)
+			Style(Label, "", Fonts.Bold, 11, Theme.Muted)
 
-			local Base = tostring(Value)
+			local Base = string.upper(tostring(Value))
 			local Item = Register(Label, Value, "Section")
 
 			if (Collapsible) then
@@ -1089,11 +1094,10 @@ M.Create = function(Options)
 			local State = Default == true
 
 			local Track = Button(Frame, "", Theme.Raised)
-			Track.Position = UDim2.new(1, -44, 0, 9)
+			Track.Position = UDim2.new(1, -44, 0, 10)
 			Track.Size = UDim2.fromOffset(34, 16)
 
 
-			Stroke(Track, Theme.Border)
 
 			local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(12, 12))
 
@@ -1134,7 +1138,7 @@ M.Create = function(Options)
 			local Range = Max > Min and Max - Min or 1
 			Step = (type(Step) == "number" and Step > 0) and Step or 1
 
-			local Label = Text(Frame, Value, Fonts.Medium, 13, Theme.Text)
+			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
 			Label.Position = UDim2.fromOffset(10, 5)
 			Label.Size = UDim2.new(1, -90, 0, 20)
 
@@ -1155,7 +1159,6 @@ M.Create = function(Options)
 			local Track = Rect(Hitbox, Theme.Raised, UDim2.new(1, 0, 0, 3), UDim2.fromOffset(0, 5))
 
 
-			Stroke(Track, Theme.Border)
 
 			local Fill = Instance.new("Frame", Track)
 			Fill.BackgroundColor3 = Theme.Accent
@@ -1229,7 +1232,7 @@ M.Create = function(Options)
 			Register(Frame, Value, "Row")
 
 			local Header = Button(Frame, "Select", Theme.Raised)
-			Header.Position = UDim2.new(1, -136, 0, 6)
+			Header.Position = UDim2.new(1, -136, 0, 7)
 			Header.Size = UDim2.fromOffset(130, 22)
 			Header.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -1425,7 +1428,10 @@ M.Create = function(Options)
 
 				Place()
 
+				PopupScale.Scale = Scale.Scale * 0.94
 				Popup.Visible = true
+
+				Tween(PopupScale, Motion.Spring, { Scale = Scale.Scale })
 
 				Arrows(true)
 			end
@@ -1517,7 +1523,7 @@ M.Create = function(Options)
 			Register(Frame, Value, "Row")
 
 			local Box = Instance.new("TextBox", Frame)
-			Box.Position = UDim2.new(1, -136, 0, 6)
+			Box.Position = UDim2.new(1, -136, 0, 7)
 			Box.Size = UDim2.fromOffset(130, 22)
 			Box.BackgroundColor3 = Theme.Raised
 			Box.PlaceholderText = Placeholder
@@ -1560,7 +1566,7 @@ M.Create = function(Options)
 			local Listening = false
 
 			local KeyButton = Button(Frame, Key and Key.Name or "None", Theme.Raised)
-			KeyButton.Position = UDim2.new(1, -96, 0, 6)
+			KeyButton.Position = UDim2.new(1, -96, 0, 7)
 			KeyButton.Size = UDim2.fromOffset(90, 22)
 
 			Connect(KeyButton.Activated, function()
@@ -1610,7 +1616,7 @@ M.Create = function(Options)
 			Register(Frame, Value, "Row")
 			local Amount = 0
 
-			local Label = Text(Frame, Value, Fonts.Medium, 13, Theme.Text)
+			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
 			Label.Position = UDim2.fromOffset(10, 5)
 			Label.Size = UDim2.new(1, -70, 0, 20)
 
@@ -1620,7 +1626,7 @@ M.Create = function(Options)
 			Percent.TextXAlignment = Enum.TextXAlignment.Right
 
 			local Track = Rect(Frame, Theme.Raised, UDim2.new(1, -20, 0, 3), UDim2.fromOffset(10, 30))
-			local Fill = Rect(Track, Theme.Danger, UDim2.fromScale(0, 1))
+			local Fill = Rect(Track, Theme.Accent, UDim2.fromScale(0, 1))
 
 			local Set = function(NewAmount)
 				Amount = math.clamp(NewAmount, 0, 100)
@@ -1644,12 +1650,12 @@ M.Create = function(Options)
 			local Current = typeof(Default) == "Color3" and Default or Color3.new(1, 1, 1)
 			local Sliders = {}
 
-			local Swatch = Rect(Frame, Current, UDim2.fromOffset(34, 16), UDim2.new(1, -44, 0, 9))
+			local Swatch = Rect(Frame, Current, UDim2.fromOffset(34, 16), UDim2.new(1, -44, 0, 10))
 
 			Stroke(Swatch, Theme.Border)
 
 			local Hex = Instance.new("TextBox", Frame)
-			Hex.Position = UDim2.new(1, -126, 0, 6)
+			Hex.Position = UDim2.new(1, -126, 0, 7)
 			Hex.Size = UDim2.fromOffset(76, 22)
 			Hex.BackgroundColor3 = Theme.Raised
 			Hex.PlaceholderText = "#RRGGBB"
@@ -2238,7 +2244,7 @@ M.Create = function(Options)
 		local Viewport = Screen.AbsoluteSize
 		SplashScale.Scale = math.min(1, (Viewport.X - 24) / 320, (Viewport.Y - 24) / PanelHeight)
 
-		Rect(Panel, Theme.Danger, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
+		Rect(Panel, Theme.Border, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
 
 		local Heading = Text(Panel, "", Fonts.Bold, 14, Theme.Text)
 		Heading.Position = UDim2.fromOffset(12, 0)
@@ -2299,7 +2305,7 @@ M.Create = function(Options)
 		local Link = HasLink and Action("Get a key", 178, "Raised") or nil
 
 		local Cancel = Button(Panel, "", Theme.Raised)
-		Cancel.Position = UDim2.new(1, -30, 0, 2)
+		Cancel.Position = UDim2.new(1, -30, 0, 0)
 		Cancel.Size = UDim2.fromOffset(28, 28)
 		Cancel.BackgroundTransparency = 1
 
@@ -2634,7 +2640,7 @@ M.Create = function(Options)
 		Tween(Blur, Motion.Smooth, { Size = BlurEnabled and BlurSize or 0 })
 		Scale.Scale = FitScale * 0.94
 
-		Tween(Scale, Motion.Smooth, { Scale = FitScale })
+		Tween(Scale, Motion.Spring, { Scale = FitScale })
 	end)
 
 	local Toasts = Instance.new("Frame", Screen)
@@ -2666,7 +2672,7 @@ M.Create = function(Options)
 		Toast.BackgroundTransparency = 0.15
 		Toast.BorderSizePixel = 0
 
-		Rect(Toast, Colors[Type] or Theme.Danger, UDim2.new(0, 2, 1, 0))
+		Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(0, 2, 1, 0))
 
 		local Heading = Text(Toast, Title, Fonts.Bold, 13, Theme.Text)
 		Heading.Position = UDim2.fromOffset(12, 8)
@@ -2706,7 +2712,7 @@ M.Create = function(Options)
 		Hit.ZIndex = 5
 		Hit.Activated:Connect(Dismiss)
 
-		local Bar = Rect(Toast, Colors[Type] or Theme.Danger, UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
+		local Bar = Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
 		Bar.BackgroundTransparency = 0.45
 
 		Tween(Bar, TweenInfo.new(Duration or 3, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
