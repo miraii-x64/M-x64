@@ -1,3067 +1,2055 @@
-local PlayersService = game:GetService("Players")
-local InputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local LightingService = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
+<!doctype html>
+<html>
 
-local HttpService = game:GetService("HttpService")
+<head>
+    <meta charset=utf8>
+    <meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <style>
+        :root {
+            color-scheme: light;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top, 0px);
+            padding-bottom: env(safe-area-inset-bottom, 0px)
+        }
 
-local M = {}
-M.Version = "0.20.1"
+        html {
+            scroll-padding-top: env(safe-area-inset-top, 0px)
+        }
 
-local DefaultTheme = {
-	Background = Color3.fromRGB(10, 9, 11),
-	Surface = Color3.fromRGB(24, 20, 23),
-	Raised = Color3.fromRGB(46, 39, 43),
-	Border = Color3.fromRGB(70, 56, 62),
-	Text = Color3.fromRGB(236, 230, 232),
-	Muted = Color3.fromRGB(168, 156, 161),
-	Accent = Color3.fromRGB(142, 20, 48),
-	Danger = Color3.fromRGB(176, 28, 60),
-	Success = Color3.fromRGB(70, 140, 95),
-	Error = Color3.fromRGB(225, 85, 45),
-}
+        body {
+            margin: 0;
+            padding: 0;
+            font: 14px -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #fff;
+            color: #000
+        }
 
-local Presets = {
-	["Red Velvet"] = {
-		Background = Color3.fromRGB(10, 9, 11),
-		Surface = Color3.fromRGB(24, 20, 23),
-		Raised = Color3.fromRGB(46, 39, 43),
-		Border = Color3.fromRGB(70, 56, 62),
-		Text = Color3.fromRGB(236, 230, 232),
-		Muted = Color3.fromRGB(168, 156, 161),
-		Accent = Color3.fromRGB(142, 20, 48),
-		Danger = Color3.fromRGB(176, 28, 60),
+        img {
+            max-width: 100%
+        }
+
+        [hidden]:not([hidden=until-found i]) {
+            display: none !important
+        }
+    </style>
+</head>
+
+<body>
+    <title>M-x64 docs</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <style>
+        /* layout: 52px top bar, then 3 columns: 244px page tree | 1fr content (max 700) | 196px outline. Radius 8, hairlines, crimson only for active/focus. */
+        :root {
+            --bg: #09090b;
+            --bg2: #0f0f12;
+            --bg3: #17171b;
+            --line: #1e1e23;
+            --line2: #2b2b32;
+            --fg: #ececef;
+            --fg2: #b6b6be;
+            --mut: #82828c;
+            --accent: #e5405e;
+            --soft: color-mix(in srgb, var(--accent) 13%, transparent);
+            --k: #e8758c;
+            --s: #9fcf8a;
+            --n: #e3b36f;
+            --c: #5f5f69;
+            --fn: #8fb4e8;
+            --warn: #e3b36f;
+            --ok: #7fcf9a;
+            --f: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+            --m: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+            --nav: 52px;
+            color-scheme: dark;
+        }
+
+        :root[data-theme="light"] {
+            --bg: #ffffff;
+            --bg2: #f7f7f8;
+            --bg3: #efeff1;
+            --line: #ebebee;
+            --line2: #dcdce1;
+            --fg: #17171a;
+            --fg2: #46464e;
+            --mut: #70707a;
+            --accent: #c42848;
+            --k: #c42848;
+            --s: #3d7a2c;
+            --n: #96610f;
+            --c: #9a9aa3;
+            --fn: #2c62b3;
+            --warn: #96610f;
+            --ok: #2d7a49;
+            color-scheme: light;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-padding-top: calc(var(--nav) + 16px);
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--fg2);
+            font: 400 14px/1.65 var(--f);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0 0 auto;
+            height: env(safe-area-inset-top, 0px);
+            background: var(--bg);
+            z-index: 60;
+        }
+
+        a {
+            color: var(--fg);
+            text-decoration: underline;
+            text-decoration-color: var(--line2);
+            text-underline-offset: 3px;
+            transition: text-decoration-color .15s;
+        }
+
+        a:hover {
+            text-decoration-color: var(--accent);
+        }
+
+        code,
+        pre,
+        kbd {
+            font-family: var(--m);
+        }
+
+        button {
+            font-family: inherit;
+            color: inherit;
+        }
+
+        .i {
+            width: 15px;
+            height: 15px;
+            stroke-width: 1.75;
+            flex: none;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+            border-radius: 4px;
+        }
+
+        /* top bar */
+        .bar {
+            position: sticky;
+            top: env(safe-area-inset-top, 0px);
+            z-index: 50;
+            height: var(--nav);
+            background: color-mix(in srgb, var(--bg) 88%, transparent);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--line);
+        }
+
+        .bar-in {
+            max-width: 1320px;
+            height: 100%;
+            margin: 0 auto;
+            padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+            display: grid;
+            grid-template-columns: 224px minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            color: var(--fg);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 14.5px;
+            letter-spacing: -0.01em;
+        }
+
+        .logo i {
+            display: grid;
+            place-items: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background: var(--accent);
+            color: #fff;
+            font: 600 11px var(--m);
+            font-style: normal;
+        }
+
+        .logo em {
+            font: 400 11px var(--m);
+            font-style: normal;
+            color: var(--mut);
+            padding: 1px 6px;
+            border: 1px solid var(--line2);
+            border-radius: 99px;
+        }
+
+        .sbtn {
+            justify-self: center;
+            width: min(100%, 420px);
+            height: 34px;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 0 8px 0 11px;
+            background: var(--bg2);
+            border: 1px solid var(--line2);
+            border-radius: 8px;
+            color: var(--mut);
+            font-size: 13px;
+            cursor: pointer;
+            transition: border-color .15s, background .15s;
+        }
+
+        .sbtn:hover {
+            border-color: var(--mut);
+        }
+
+        .sbtn span {
+            flex: 1;
+            text-align: left;
+        }
+
+        .kbd {
+            font: 500 10.5px var(--m);
+            color: var(--mut);
+            border: 1px solid var(--line2);
+            border-radius: 4px;
+            padding: 0 5px;
+            line-height: 18px;
+            background: var(--bg);
+        }
+
+        .acts {
+            display: flex;
+            gap: 2px;
+            align-items: center;
+        }
+
+        .ib {
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            border: 0;
+            background: transparent;
+            color: var(--mut);
+            border-radius: 7px;
+            cursor: pointer;
+            transition: background .15s, color .15s;
+            text-decoration: none;
+        }
+
+        .ib:hover {
+            background: var(--bg3);
+            color: var(--fg);
+        }
+
+        .ib .i {
+            width: 17px;
+            height: 17px;
+        }
+
+        .menu {
+            display: none;
+        }
+
+        /* frame */
+        .frame {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 244px minmax(0, 1fr) 196px;
+            padding: 0 max(20px, env(safe-area-inset-right, 0px)) 0 max(0px, env(safe-area-inset-left, 0px));
+        }
+
+        .side {
+            position: sticky;
+            top: calc(var(--nav) + env(safe-area-inset-top, 0px));
+            height: calc(100vh - var(--nav) - env(safe-area-inset-top, 0px));
+            overflow-y: auto;
+            padding: 22px 14px 40px 20px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--line2) transparent;
+        }
+
+        .grp {
+            margin: 0 0 20px;
+        }
+
+        .grp h6 {
+            margin: 0 0 6px 10px;
+            font: 600 11.5px var(--f);
+            color: var(--fg);
+            letter-spacing: 0;
+        }
+
+        .grp a {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            height: 30px;
+            padding: 0 10px;
+            color: var(--mut);
+            text-decoration: none;
+            font-size: 13.5px;
+            border-radius: 7px;
+            transition: background .15s, color .15s;
+        }
+
+        .grp a .i {
+            width: 15px;
+            height: 15px;
+        }
+
+        .grp a:hover {
+            color: var(--fg);
+            background: var(--bg3);
+        }
+
+        .grp a.on {
+            color: var(--accent);
+            background: var(--soft);
+            font-weight: 500;
+        }
+
+        .doc {
+            min-width: 0;
+            padding: 34px 44px 90px;
+        }
+
+        .pg {
+            display: none;
+            max-width: 700px;
+            margin: 0 auto 0 0;
+        }
+
+        .pg.on {
+            display: block;
+            animation: rise .28s cubic-bezier(.2, .7, .2, 1);
+        }
+
+        @keyframes rise {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .eyebrow {
+            margin: 0 0 6px;
+            font: 600 12px var(--f);
+            color: var(--accent);
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font: 600 28px/1.2 var(--f);
+            color: var(--fg);
+            letter-spacing: -0.025em;
+        }
+
+        .lead {
+            margin: 0 0 26px;
+            font-size: 15.5px;
+            color: var(--mut);
+            max-width: 60ch;
+        }
+
+        h2 {
+            margin: 38px 0 10px;
+            font: 600 18px/1.3 var(--f);
+            color: var(--fg);
+            letter-spacing: -0.015em;
+        }
+
+        h2:first-of-type {
+            margin-top: 0;
+        }
+
+        h3 {
+            margin: 24px 0 8px;
+            font: 600 14px var(--f);
+            color: var(--fg);
+        }
+
+        p {
+            margin: 0 0 12px;
+            max-width: 64ch;
+        }
+
+        ul {
+            margin: 0 0 14px;
+            padding-left: 18px;
+            max-width: 64ch;
+        }
+
+        li {
+            margin: 4px 0;
+        }
+
+        b {
+            color: var(--fg);
+            font-weight: 500;
+        }
+
+        :not(pre)>code {
+            font-size: 12px;
+            padding: 1.5px 5px;
+            background: var(--bg3);
+            border: 1px solid var(--line);
+            border-radius: 5px;
+            color: var(--fg);
+        }
+
+        kbd {
+            font-size: 11px;
+            padding: 0 5px;
+            line-height: 18px;
+            border: 1px solid var(--line2);
+            border-radius: 4px;
+            background: var(--bg2);
+            color: var(--fg2);
+        }
+
+        /* code */
+        .code {
+            position: relative;
+            margin: 0 0 18px;
+            background: var(--bg2);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .code .fn {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            height: 34px;
+            padding: 0 14px;
+            border-bottom: 1px solid var(--line);
+            font: 400 12px var(--m);
+            color: var(--mut);
+        }
+
+        .code pre {
+            margin: 0;
+            padding: 14px 16px;
+            overflow-x: auto;
+            font-size: 12.5px;
+            line-height: 1.7;
+            color: var(--fg2);
+            tab-size: 2;
+            scrollbar-width: thin;
+            scrollbar-color: var(--line2) transparent;
+        }
+
+        .cp {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            height: 26px;
+            padding: 0 8px;
+            background: var(--bg2);
+            border: 1px solid var(--line2);
+            color: var(--mut);
+            border-radius: 6px;
+            font: 500 11.5px var(--f);
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity .15s, color .15s, border-color .15s;
+        }
+
+        .code:hover .cp,
+        .cp:focus-visible {
+            opacity: 1;
+        }
+
+        .cp:hover {
+            color: var(--fg);
+            border-color: var(--mut);
+        }
+
+        .cp.ok {
+            color: var(--ok);
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .cp {
+                opacity: 1;
+            }
+        }
+
+        .k {
+            color: var(--k);
+        }
+
+        .s {
+            color: var(--s);
+        }
+
+        .n {
+            color: var(--n);
+        }
+
+        .c {
+            color: var(--c);
+        }
+
+        .fnc {
+            color: var(--fn);
+        }
+
+        .cg {
+            margin: 0 0 18px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--bg2);
+            overflow: hidden;
+        }
+
+        .cg .code {
+            margin: 0;
+            border: 0;
+            border-radius: 0;
+        }
+
+        .cg-t {
+            display: flex;
+            gap: 2px;
+            padding: 0 8px;
+            border-bottom: 1px solid var(--line);
+            overflow-x: auto;
+        }
+
+        .cg-t button {
+            position: relative;
+            height: 36px;
+            padding: 0 10px;
+            background: none;
+            border: 0;
+            color: var(--mut);
+            font: 500 12.5px var(--f);
+            cursor: pointer;
+            white-space: nowrap;
+            transition: color .15s;
+        }
+
+        .cg-t button:hover {
+            color: var(--fg);
+        }
+
+        .cg-t button.on {
+            color: var(--fg);
+        }
+
+        .cg-t button.on::after {
+            content: "";
+            position: absolute;
+            left: 8px;
+            right: 8px;
+            bottom: -1px;
+            height: 2px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+
+        .cg-p {
+            display: none;
+        }
+
+        .cg-p.on {
+            display: block;
+            animation: fade .2s;
+        }
+
+        @keyframes fade {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        /* parameters */
+        .params {
+            margin: 0 0 18px;
+            border-top: 1px solid var(--line);
+        }
+
+        .pf {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .pf-h {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 7px;
+            margin-bottom: 3px;
+        }
+
+        .pn {
+            font: 500 12.5px var(--m);
+            color: var(--fg);
+            padding: 1px 6px;
+            background: var(--bg3);
+            border-radius: 5px;
+        }
+
+        .ty {
+            font: 400 11.5px var(--m);
+            color: var(--mut);
+        }
+
+        .df {
+            font: 400 11px var(--m);
+            color: var(--mut);
+            padding: 0 6px;
+            border: 1px solid var(--line2);
+            border-radius: 99px;
+            line-height: 18px;
+        }
+
+        .rq {
+            font: 500 11px var(--f);
+            color: var(--accent);
+            padding: 0 7px;
+            background: var(--soft);
+            border-radius: 99px;
+            line-height: 18px;
+        }
+
+        .pf p {
+            margin: 0;
+            font-size: 13.5px;
+        }
+
+        /* callouts, cards, steps, accordion */
+        .co {
+            display: flex;
+            gap: 11px;
+            padding: 11px 14px;
+            margin: 0 0 18px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--bg2);
+            font-size: 13.5px;
+            max-width: 64ch;
+        }
+
+        .co .i {
+            margin-top: 3px;
+            width: 16px;
+            height: 16px;
+        }
+
+        .co p {
+            margin: 0;
+            max-width: none;
+        }
+
+        .co.note .i {
+            color: var(--fn);
+        }
+
+        .co.tip .i {
+            color: var(--ok);
+        }
+
+        .co.warn .i {
+            color: var(--warn);
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            margin: 0 0 22px;
+        }
+
+        .card {
+            display: block;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--bg2);
+            text-decoration: none;
+            transition: border-color .15s, transform .15s, background .15s;
+        }
+
+        .card:hover {
+            border-color: var(--line2);
+            background: var(--bg3);
+            transform: translateY(-1px);
+        }
+
+        .card .ci {
+            display: grid;
+            place-items: center;
+            width: 30px;
+            height: 30px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            background: var(--soft);
+            color: var(--accent);
+        }
+
+        .card b {
+            display: block;
+            font-size: 13.5px;
+        }
+
+        .card span {
+            display: block;
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--mut);
+            line-height: 1.5;
+        }
+
+        .steps {
+            position: relative;
+            margin: 0 0 22px;
+            padding-left: 38px;
+            counter-reset: st;
+        }
+
+        .steps::before {
+            content: "";
+            position: absolute;
+            left: 11px;
+            top: 6px;
+            bottom: 6px;
+            width: 1px;
+            background: var(--line2);
+        }
+
+        .st {
+            position: relative;
+            padding-bottom: 8px;
+            counter-increment: st;
+        }
+
+        .st::before {
+            content: counter(st);
+            position: absolute;
+            left: -38px;
+            top: 0;
+            width: 23px;
+            height: 23px;
+            display: grid;
+            place-items: center;
+            background: var(--bg);
+            border: 1px solid var(--line2);
+            border-radius: 99px;
+            font: 500 11.5px var(--m);
+            color: var(--fg);
+        }
+
+        .st h3 {
+            margin: 0 0 6px;
+            line-height: 23px;
+        }
+
+        .acc {
+            margin: 0 0 18px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .acc details {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .acc details:last-child {
+            border-bottom: 0;
+        }
+
+        .acc summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 11px 14px;
+            cursor: pointer;
+            list-style: none;
+            color: var(--fg);
+            font-weight: 500;
+            font-size: 13.5px;
+            transition: background .15s;
+        }
+
+        .acc summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .acc summary:hover {
+            background: var(--bg2);
+        }
+
+        .acc summary .i {
+            transition: transform .2s;
+            color: var(--mut);
+        }
+
+        .acc details[open] summary .i {
+            transform: rotate(180deg);
+        }
+
+        .acc .ab {
+            padding: 0 14px 12px;
+        }
+
+        .acc .ab p {
+            margin: 0;
+        }
+
+        .sw {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin: 0 0 18px;
+        }
+
+        .sw div {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 7px 12px 7px 8px;
+            background: var(--bg2);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            font-size: 13px;
+            color: var(--fg);
+        }
+
+        .sw span {
+            display: inline-flex;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .sw i {
+            display: block;
+            width: 11px;
+            height: 18px;
+        }
+
+        /* generator */
+        .gen {
+            display: grid;
+            grid-template-columns: 200px minmax(0, 1fr);
+            gap: 14px;
+            margin: 0 0 22px;
+            align-items: start;
+        }
+
+        .gen .ctl {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding: 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            background: var(--bg2);
+        }
+
+        .gen label {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font: 500 12px var(--f);
+            color: var(--mut);
+        }
+
+        .gen input[type="text"],
+        .gen select {
+            height: 32px;
+            padding: 0 9px;
+            background: var(--bg);
+            border: 1px solid var(--line2);
+            border-radius: 7px;
+            color: var(--fg);
+            font: 400 13px var(--f);
+            outline: none;
+            width: 100%;
+            transition: border-color .15s;
+        }
+
+        .gen input[type="text"]:focus,
+        .gen select:focus {
+            border-color: var(--accent);
+        }
+
+        .gen .ck {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
+            color: var(--fg2);
+            font-weight: 400;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .gen .ck input {
+            accent-color: var(--accent);
+            width: 15px;
+            height: 15px;
+            margin: 0;
+        }
+
+        .gen .code {
+            margin: 0;
+            min-width: 0;
+        }
+
+        .nxt {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 44px;
+            max-width: 700px;
+        }
+
+        .nxt a {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 12px 14px;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            text-decoration: none;
+            transition: border-color .15s, background .15s;
+        }
+
+        .nxt a:hover {
+            border-color: var(--line2);
+            background: var(--bg2);
+        }
+
+        .nxt a small {
+            font: 400 11.5px var(--f);
+            color: var(--mut);
+        }
+
+        .nxt a b {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13.5px;
+        }
+
+        .nxt a.r {
+            text-align: right;
+            align-items: flex-end;
+            grid-column: 2;
+        }
+
+        .foot {
+            margin-top: 28px;
+            padding-top: 16px;
+            border-top: 1px solid var(--line);
+            font-size: 12.5px;
+            color: var(--mut);
+            max-width: 700px;
+        }
+
+        /* outline */
+        .toc {
+            position: sticky;
+            top: calc(var(--nav) + env(safe-area-inset-top, 0px));
+            height: calc(100vh - var(--nav) - env(safe-area-inset-top, 0px));
+            padding: 36px 0 40px 8px;
+            overflow-y: auto;
+            scrollbar-width: none;
+        }
+
+        .toc h6 {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 0 0 10px;
+            font: 600 12px var(--f);
+            color: var(--fg);
+        }
+
+        .toc-l {
+            position: relative;
+            border-left: 1px solid var(--line);
+        }
+
+        .toc a {
+            display: block;
+            padding: 3px 0 3px 12px;
+            margin-left: -1px;
+            border-left: 1px solid transparent;
+            font-size: 12.5px;
+            line-height: 1.45;
+            color: var(--mut);
+            text-decoration: none;
+            transition: color .15s, border-color .15s;
+        }
+
+        .toc a:hover {
+            color: var(--fg);
+        }
+
+        .toc a.on {
+            color: var(--accent);
+            border-left-color: var(--accent);
+        }
+
+        /* palette */
+        .pal {
+            position: fixed;
+            inset: 0;
+            z-index: 80;
+            display: none;
+            align-items: flex-start;
+            justify-content: center;
+            padding: max(12vh, env(safe-area-inset-top, 0px)) 16px 16px;
+            background: color-mix(in srgb, #000 55%, transparent);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+        }
+
+        .pal.on {
+            display: flex;
+            animation: fade .15s;
+        }
+
+        .pal-b {
+            width: min(560px, 100%);
+            max-height: 70vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg);
+            border: 1px solid var(--line2);
+            border-radius: 12px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+            overflow: hidden;
+            animation: pop .18s cubic-bezier(.2, .8, .2, 1);
+        }
+
+        @keyframes pop {
+            from {
+                opacity: 0;
+                transform: scale(.97) translateY(-6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .pal-i {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0 14px;
+            height: 48px;
+            border-bottom: 1px solid var(--line);
+            color: var(--mut);
+        }
+
+        .pal-i input {
+            flex: 1;
+            min-width: 0;
+            height: 100%;
+            background: none;
+            border: 0;
+            outline: none;
+            color: var(--fg);
+            font: 400 14.5px var(--f);
+        }
+
+        .pal-r {
+            overflow-y: auto;
+            padding: 6px;
+        }
+
+        .pal-r a {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            text-decoration: none;
+            color: var(--fg2);
+            font-size: 13.5px;
+        }
+
+        .pal-r a.on {
+            background: var(--soft);
+            color: var(--fg);
+        }
+
+        .pal-r a .i {
+            color: var(--mut);
+        }
+
+        .pal-r a.on .i {
+            color: var(--accent);
+        }
+
+        .pal-r a small {
+            margin-left: auto;
+            font: 400 11.5px var(--f);
+            color: var(--mut);
+            white-space: nowrap;
+        }
+
+        .pal-e {
+            padding: 26px 14px;
+            text-align: center;
+            color: var(--mut);
+            font-size: 13px;
+        }
+
+        .pal-f {
+            display: flex;
+            gap: 14px;
+            padding: 8px 14px;
+            border-top: 1px solid var(--line);
+            font-size: 11.5px;
+            color: var(--mut);
+        }
+
+        .scrim {
+            display: none;
+        }
+
+        @media (max-width: 1100px) {
+            .frame {
+                grid-template-columns: 244px minmax(0, 1fr);
+            }
+
+            .toc {
+                display: none;
+            }
+        }
+
+        @media (max-width: 800px) {
+            .bar-in {
+                grid-template-columns: auto minmax(0, 1fr) auto;
+                gap: 8px;
+                padding-left: max(16px, env(safe-area-inset-left, 0px));
+                padding-right: max(10px, env(safe-area-inset-right, 0px));
+            }
+
+            .menu {
+                display: grid;
+            }
+
+            .sbtn {
+                width: 100%;
+                max-width: none;
+            }
+
+            .sbtn .kbd {
+                display: none;
+            }
+
+            .logo em {
+                display: none;
+            }
+
+            .frame {
+                grid-template-columns: minmax(0, 1fr);
+                padding: 0;
+            }
+
+            .side {
+                position: fixed;
+                z-index: 70;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                width: min(290px, 86vw);
+                height: auto;
+                padding: calc(24px + env(safe-area-inset-top, 0px)) 14px 40px max(20px, env(safe-area-inset-left, 0px));
+                background: var(--bg);
+                border-right: 1px solid var(--line2);
+                transform: translateX(-102%);
+                transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+            }
+
+            .side.on {
+                transform: none;
+            }
+
+            .scrim {
+                position: fixed;
+                inset: 0;
+                z-index: 65;
+                background: rgba(0, 0, 0, .5);
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity .2s;
+                display: block;
+            }
+
+            .scrim.on {
+                opacity: 1;
+                pointer-events: auto;
+            }
+
+            .doc {
+                padding: 26px max(16px, env(safe-area-inset-right, 0px)) 70px max(16px, env(safe-area-inset-left, 0px));
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .cards {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .gen {
+                grid-template-columns: minmax(0, 1fr);
+            }
+
+            .nxt {
+                grid-template-columns: 1fr;
+            }
+
+            .nxt a.r {
+                grid-column: 1;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+    </style>
+
+    <header class="bar">
+        <div class="bar-in">
+            <a class="logo" href="#intro"><i>M</i>M-x64<em id="ver">v0.20.2</em></a>
+            <button class="sbtn" id="open-s" type="button" aria-label="Search documentation"><i data-lucide="search"
+                    class="i"></i><span>Search documentation</span><kbd class="kbd" id="sk">Ctrl K</kbd></button>
+            <div class="acts">
+                <a class="ib" href="https://github.com/miraii-x64/M-x64" target="_blank" rel="noopener"
+                    aria-label="GitHub"><i data-lucide="github" class="i"></i></a>
+                <button class="ib" id="theme" type="button" aria-label="Toggle theme"><i data-lucide="sun-moon"
+                        class="i"></i></button>
+                <button class="ib menu" id="menu" type="button" aria-label="Open menu"><i data-lucide="menu"
+                        class="i"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <div class="scrim" id="scrim"></div>
+    <div class="frame">
+        <aside class="side" id="side" aria-label="Pages">
+            <div class="grp">
+                <h6>Get started</h6>
+                <a href="#intro" data-pg="intro"><i data-lucide="house" class="i"></i>Introduction</a>
+                <a href="#quick-start" data-pg="quick-start"><i data-lucide="rocket" class="i"></i>Quick start</a>
+            </div>
+            <div class="grp">
+                <h6>Guides</h6>
+                <a href="#window" data-pg="window"><i data-lucide="app-window" class="i"></i>Window</a>
+                <a href="#tabs" data-pg="tabs"><i data-lucide="panels-top-left" class="i"></i>Tabs</a>
+                <a href="#loading" data-pg="loading"><i data-lucide="loader" class="i"></i>Loading states</a>
+                <a href="#notifications" data-pg="notifications"><i data-lucide="bell" class="i"></i>Notifications</a>
+                <a href="#key-system" data-pg="key-system"><i data-lucide="key-round" class="i"></i>Key system</a>
+                <a href="#config" data-pg="config"><i data-lucide="save" class="i"></i>Config saving</a>
+                <a href="#themes" data-pg="themes"><i data-lucide="palette" class="i"></i>Themes</a>
+            </div>
+            <div class="grp">
+                <h6>Components</h6>
+                <a href="#elements" data-pg="elements"><i data-lucide="blocks" class="i"></i>Elements</a>
+            </div>
+            <div class="grp">
+                <h6>Reference</h6>
+                <a href="#interface" data-pg="interface"><i data-lucide="braces" class="i"></i>Interface API</a>
+                <a href="#behavior" data-pg="behavior"><i data-lucide="circle-help" class="i"></i>Behavior and FAQ</a>
+            </div>
+        </aside>
+
+        <main class="doc" id="doc">
+
+            <article class="pg" id="p-intro" data-t="Introduction" data-g="Get started">
+                <p class="eyebrow">Get started</p>
+                <h1>Introduction</h1>
+                <p class="lead">M-x64 is a flat, square UI library for Roblox executors. One file, one call, and you get
+                    a window with tabs, elements, themes, config saving and a key system.</p>
+                <h2>Install</h2>
+                <p>Load the library with <code>loadstring</code>. It is a single file hosted on GitHub.</p>
+                <div class="code" data-f="script.lua">
+                    <pre>local M = loadstring(game:HttpGet("https://raw.githubusercontent.com/miraii-x64/M-x64/refs/heads/main/index.lua"))()</pre>
+                </div>
+                <div class="co note"><i data-lucide="monitor" class="i"></i>
+                    <p>Built for PC executors. Mobile is not supported for now.</p>
+                </div>
+                <h2>Where to go next</h2>
+                <div class="cards">
+                    <a class="card" href="#quick-start">
+                        <div class="ci"><i data-lucide="rocket" class="i"></i></div><b>Quick start</b><span>Build a
+                            first window in three steps, or generate the script.</span>
+                    </a>
+                    <a class="card" href="#elements">
+                        <div class="ci"><i data-lucide="blocks" class="i"></i></div><b>Elements</b><span>Toggle, slider,
+                            dropdown, keybind, color picker and more.</span>
+                    </a>
+                    <a class="card" href="#key-system">
+                        <div class="ci"><i data-lucide="key-round" class="i"></i></div><b>Key system</b><span>Online
+                            list, API or your own function. No server included.</span>
+                    </a>
+                    <a class="card" href="#themes">
+                        <div class="ci"><i data-lucide="palette" class="i"></i></div><b>Themes</b><span>Red Velvet, Gold
+                            and Emerald Green, editable live.</span>
+                    </a>
+                </div>
+            </article>
+
+            <article class="pg" id="p-quick-start" data-t="Quick start" data-g="Get started">
+                <p class="eyebrow">Get started</p>
+                <h1>Quick start</h1>
+                <p class="lead">Create a window, add a tab, add elements. Every element takes one table of properties.
+                </p>
+                <div class="steps">
+                    <div class="st">
+                        <h3>Load the library</h3>
+                        <div class="code">
+                            <pre>local M = loadstring(game:HttpGet("https://raw.githubusercontent.com/miraii-x64/M-x64/refs/heads/main/index.lua"))()</pre>
+                        </div>
+                    </div>
+                    <div class="st">
+                        <h3>Create a window and a tab</h3>
+                        <div class="code">
+                            <pre>local Window = M.Create({ Title = "My Hub", Config = true })
+local Tab = Window.Tab({ Name = "Main" })</pre>
+                        </div>
+                    </div>
+                    <div class="st">
+                        <h3>Add elements</h3>
+                        <div class="code">
+                            <pre>Tab.Toggle({
+	Text = "God mode",
+	Default = false,
+	Callback = function(State)
+		print(State)
+	end,
+})
+
+Tab.Slider({ Text = "Speed", Min = 16, Max = 120, Default = 16, Step = 2 })
+Tab.Button({ Text = "Notify", Callback = function()
+	Window.Notify({ Title = "Ready", Text = "Loaded", Type = "Success" })
+end })</pre>
+                        </div>
+                    </div>
+                </div>
+                <div class="co tip"><i data-lucide="lightbulb" class="i"></i>
+                    <p>The splash screen plays first, then the window opens. A built-in Info tab is added at the end.
+                    </p>
+                </div>
+                <h2>Script generator</h2>
+                <p>Pick your options and copy the result.</p>
+                <div class="gen">
+                    <div class="ctl">
+                        <label for="g-title">Title<input id="g-title" type="text" value="My Hub" maxlength="40"></label>
+                        <label for="g-theme">Theme<select id="g-theme">
+                                <option>Red Velvet</option>
+                                <option>Gold</option>
+                                <option>Emerald Green</option>
+                            </select></label>
+                        <label for="g-key">Key system<select id="g-key">
+                                <option value="none">None</option>
+                                <option value="url">Online list</option>
+                                <option value="api">API with {Key}</option>
+                                <option value="fn">Custom function</option>
+                                <option value="keys">Keys in script</option>
+                            </select></label>
+                        <label class="ck" for="g-cfg"><input id="g-cfg" type="checkbox" checked>Save settings</label>
+                        <label class="ck" for="g-ex"><input id="g-ex" type="checkbox" checked>Add example
+                            elements</label>
+                    </div>
+                    <div class="code" data-f="script.lua" id="g-out">
+                        <pre></pre>
+                    </div>
+                </div>
+            </article>
+
+            <article class="pg" id="p-window" data-t="Window" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Window</h1>
+                <p class="lead"><code>M.Create(Options)</code> opens the window and returns the <a
+                        href="#interface">Interface</a>. Every option is optional.</p>
+                <h2>Options</h2>
+                <div class="params" data-d="window"></div>
+                <h2>Example</h2>
+                <div class="code">
+                    <pre>local Window = M.Create({
+	Title = "My Hub",
+	Subtitle = "v2",
+	Version = false,
+	Config = "MyHub",
+	Theme = { Accent = Color3.fromRGB(184, 140, 28) },
+})</pre>
+                </div>
+            </article>
+
+            <article class="pg" id="p-tabs" data-t="Tabs" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Tabs</h1>
+                <p class="lead"><code>Window.Tab(Props)</code> adds a page to the sidebar and returns a tab with every
+                    element method.</p>
+                <h2>Props</h2>
+                <div class="params" data-d="tab"></div>
+                <h2>Search</h2>
+                <p>The sidebar has a search box. It filters tabs and elements by their text. <kbd>Ctrl</kbd> +
+                    <kbd>F</kbd> focuses it.</p>
+                <h2>Main tab shortcuts</h2>
+                <p><code>Window.Section</code>, <code>Window.Button</code> and the other element methods exist directly
+                    on the window. They create or reuse a tab named <code>Main</code>.</p>
+                <div class="code">
+                    <pre>Window.Button({ Text = "Hello", Callback = function() end })</pre>
+                </div>
+            </article>
+
+            <article class="pg" id="p-loading" data-t="Loading states" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Loading states</h1>
+                <p class="lead">A loading tab shows a pulsing square next to its name. Its page is covered by a skeleton
+                    with a message, and clicks on the page are blocked until loading ends.</p>
+                <h2>Usage</h2>
+                <div class="code">
+                    <pre>local Api = Window.Tab({ Name = "API", Loading = true, LoadingText = "Fetching data..." })
+
+Api.Load(function()
+	local Body = game:HttpGet("https://example.com/data.json")
+	Api.Label({ Text = Body })
+end, "Fetching data...")
+
+Api.SetLoading(true, "Syncing...")
+Api.SetLoading(false)
+print(Api.IsLoading())</pre>
+                </div>
+                <h2>Methods</h2>
+                <div class="params" data-d="loading"></div>
+                <div class="co note"><i data-lucide="info" class="i"></i>
+                    <p>Inside <code>Load</code>, an error is printed with <code>warn</code> and loading still stops.</p>
+                </div>
+            </article>
+
+            <article class="pg" id="p-notifications" data-t="Notifications" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Notifications</h1>
+                <p class="lead">Toasts appear in a corner of the window, grow to fit their text and close on their own.
+                </p>
+                <div class="code">
+                    <pre>Window.Notify({
+	Title = "Saved",
+	Text = "Config written",
+	Duration = 3,
+	Type = "Success",
+})</pre>
+                </div>
+                <h2>Props</h2>
+                <div class="params" data-d="notify"></div>
+            </article>
+
+            <article class="pg" id="p-key-system" data-t="Key system" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Key system</h1>
+                <p class="lead">M-x64 only draws the key screen. You bring your own keys and your own server. The window
+                    opens after a key is accepted.</p>
+                <h2>Choose a source</h2>
+                <div class="cg">
+                    <div class="cg-t"><button class="on" type="button">Online list</button><button
+                            type="button">API</button><button type="button">Validate</button><button type="button">In
+                            script</button></div>
+                    <div class="cg-p on">
+                        <div class="code">
+                            <pre>M.Create({
+	KeySystem = {
+		Url = "https://my-server.com/keys.txt",
+		Remember = true,
 	},
-	Gold = {
-		Background = Color3.fromRGB(12, 11, 8),
-		Surface = Color3.fromRGB(26, 23, 16),
-		Raised = Color3.fromRGB(48, 42, 27),
-		Border = Color3.fromRGB(78, 67, 38),
-		Text = Color3.fromRGB(242, 236, 220),
-		Muted = Color3.fromRGB(176, 164, 132),
-		Accent = Color3.fromRGB(184, 140, 28),
-		Danger = Color3.fromRGB(224, 176, 52),
+})</pre>
+                        </div>
+                    </div>
+                    <div class="cg-p">
+                        <div class="code">
+                            <pre>M.Create({
+	KeySystem = {
+		Url = "https://my-server.com/check?key={Key}",
+		Timeout = 8,
 	},
-	["Emerald Green"] = {
-		Background = Color3.fromRGB(8, 12, 10),
-		Surface = Color3.fromRGB(16, 25, 20),
-		Raised = Color3.fromRGB(28, 45, 36),
-		Border = Color3.fromRGB(42, 72, 56),
-		Text = Color3.fromRGB(226, 238, 230),
-		Muted = Color3.fromRGB(144, 172, 154),
+})</pre>
+                        </div>
+                    </div>
+                    <div class="cg-p">
+                        <div class="code">
+                            <pre>M.Create({
+	KeySystem = {
+		Validate = function(Key)
+			return Key == "my-key"
+		end,
+	},
+})</pre>
+                        </div>
+                    </div>
+                    <div class="cg-p">
+                        <div class="code">
+                            <pre>M.Create({
+	KeySystem = {
+		Keys = { "KEY-1", "KEY-2" },
+	},
+})</pre>
+                        </div>
+                    </div>
+                </div>
+                <h2>Options</h2>
+                <div class="params" data-d="keys"></div>
+                <h2>API answers</h2>
+                <p>With <code>{Key}</code> in the link, the server can answer in JSON or plain text.</p>
+                <div class="code" data-f="response.json">
+                    <pre>{ "valid": true }</pre>
+                </div>
+                <p>Plain text <code>true</code> or <code>valid</code> also works. A list link can return one key per
+                    line or a JSON array.</p>
+                <div class="co warn"><i data-lucide="triangle-alert" class="i"></i>
+                    <p>Keys written in the script can be read by anyone with the script. Use <code>Url</code> or
+                        <code>Validate</code> for anything that matters.</p>
+                </div>
+            </article>
+
+            <article class="pg" id="p-config" data-t="Config saving" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Config saving</h1>
+                <p class="lead">Set <code>Config = true</code> or a name and the library keeps your settings between
+                    runs.</p>
+                <div class="code">
+                    <pre>M.Create({ Config = "MyHub" })</pre>
+                </div>
+                <p>Values are saved to <code>M-x64/&lt;name&gt;.json</code> through the executor file functions. They
+                    are restored on the next run, written every second when something changed, and once more on close.
+                    <code>true</code> uses the PlaceId as the name.</p>
+                <h2>What is saved</h2>
+                <ul>
+                    <li>Toggles, sliders, textboxes, dropdowns, keybinds and color pickers</li>
+                    <li>The theme</li>
+                    <li>The window size</li>
+                </ul>
+                <div class="co note"><i data-lucide="info" class="i"></i>
+                    <p>If the executor has no file functions, saving is skipped and everything else works. Use
+                        <code>Save = false</code> on an element to keep it out of the file, or <code>Flag</code> to name
+                        its saved value.</p>
+                </div>
+            </article>
+
+            <article class="pg" id="p-themes" data-t="Themes" data-g="Guides">
+                <p class="eyebrow">Guides</p>
+                <h1>Themes</h1>
+                <p class="lead">The Info tab has a Theme section with a preset menu, a color picker for each color and a
+                    reset button. Changes apply live and are saved with the config.</p>
+                <h2>Presets</h2>
+                <div class="sw">
+                    <div><span><i style="background:#0a090b"></i><i style="background:#2e272b"></i><i
+                                style="background:#8e1430"></i><i style="background:#b01c3c"></i></span>Red Velvet</div>
+                    <div><span><i style="background:#0c0b08"></i><i style="background:#302a1b"></i><i
+                                style="background:#b88c1c"></i><i style="background:#e0b034"></i></span>Gold</div>
+                    <div><span><i style="background:#080c0a"></i><i style="background:#1c2d24"></i><i
+                                style="background:#108054"></i><i style="background:#20a870"></i></span>Emerald Green
+                    </div>
+                </div>
+                <p>Red Velvet is the default.</p>
+                <h2>Custom colors</h2>
+                <p>Pass any of these keys to <code>Theme</code> as a <code>Color3</code>.</p>
+                <div class="params" data-d="colors"></div>
+                <div class="code">
+                    <pre>M.Create({
+	Theme = {
 		Accent = Color3.fromRGB(16, 128, 84),
 		Danger = Color3.fromRGB(32, 168, 112),
 	},
-}
-
-local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
-
-local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
-
-local Fonts = {
-	Regular = Font.new(FontFamily, Enum.FontWeight.Regular),
-	Medium = Font.new(FontFamily, Enum.FontWeight.Medium),
-	Bold = Font.new(FontFamily, Enum.FontWeight.Bold),
-}
-
-local Width = 560
-local Height = 370
-local BarHeight = 28
-local BlurSize = 18
-
-local Motion = {
-	Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-	Spring = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-	Exit = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
-}
-
-local Tween = function(Object, Info, Properties)
-	local Animation = TweenService:Create(Object, Info, Properties)
-
-	Animation:Play()
-
-	return Animation
-end
-
-local Stroke = function(Parent, Color)
-	local UIStroke = Instance.new("UIStroke", Parent)
-	UIStroke.Color = Color
-	UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-
-	return UIStroke
-end
-
-local Style = function(Object, Text, FontFace, TextSize, Color)
-	Object.Text = Text
-	Object.FontFace = FontFace
-	Object.TextSize = TextSize
-	Object.TextColor3 = Color
-	Object.BorderSizePixel = 0
-end
-
-local Janitor = {}
-Janitor.__index = Janitor
-
-Janitor.New = function()
-	return setmetatable({ Connections = {} }, Janitor)
-end
-
-Janitor.Connect = function(self, Signal, Callback)
-	local Connection = Signal:Connect(Callback)
-
-	table.insert(self.Connections, Connection)
-
-	return Connection
-end
-
-Janitor.Clean = function(self)
-	for _, Connection in ipairs(self.Connections) do
-		Connection:Disconnect()
-	end
-
-	table.clear(self.Connections)
-end
-
-local Rect = function(Parent, Color, Size, Position)
-	local Frame = Instance.new("Frame", Parent)
-	Frame.BackgroundColor3 = Color
-	Frame.BorderSizePixel = 0
-	Frame.Size = Size
-	Frame.Position = Position or UDim2.new()
-
-	return Frame
-end
-
-local Property = function(Object, Key)
-	return {
-		Set = function(Value)
-			Object[Key] = tostring(Value)
-		end,
-		Get = function()
-			return Object[Key]
-		end,
-	}
-end
-
-local CreateStub = function()
-	local Stub = {}
-
-	return setmetatable(Stub, {
-		__index = function()
-			return Stub
-		end,
-		__call = function()
-			return Stub
-		end,
-	})
-end
-
-M.Create = function(Options)
-	if (RunService:IsStudio()) then
-		return CreateStub()
-	end
-
-	Options = Options or {}
-
-	local Theme = table.clone(DefaultTheme)
-
-	for Name, Color in pairs(Options.Theme or {}) do
-		if (Theme[Name] and typeof(Color) == "Color3") then
-			Theme[Name] = Color
-		end
-	end
-
-	local ThemeKeys = { "Background", "Surface", "Raised", "Border", "Text", "Muted", "Accent", "Danger", "Success", "Error" }
-
-	local Near = function(A, B)
-		return math.abs(A.R - B.R) < 0.002 and math.abs(A.G - B.G) < 0.002 and math.abs(A.B - B.B) < 0.002
-	end
-
-	local Distinct = function()
-		for Index = 2, #ThemeKeys do
-			local Key = ThemeKeys[Index]
-
-			for _ = 1, 8 do
-				local Clash = false
-
-				for Other = 1, Index - 1 do
-					if (Near(Theme[Key], Theme[ThemeKeys[Other]])) then
-						Clash = true
-					end
-				end
-
-				if (not Clash) then
-					break
-				end
-
-				local Color = Theme[Key]
-
-				Theme[Key] = Color3.new(math.clamp(Color.R + (Color.R > 0.5 and -0.008 or 0.008), 0, 1), Color.G, Color.B)
-			end
-		end
-	end
-
-	Distinct()
-
-	local InitialTheme = table.clone(Theme)
-
-	local Brand = {
-		Name = tostring(Options.Title or "M-x64"),
-		Subtitle = Options.Subtitle == nil and "BETA" or (Options.Subtitle and tostring(Options.Subtitle) or nil),
-		Version = Options.Version == nil and M.Version or (Options.Version and (string.gsub(tostring(Options.Version), "^[vV]", "")) or nil),
-	}
-
-	local Escape = function(Value)
-		return (string.gsub(tostring(Value), "[&<>\"']", {
-			["&"] = "&amp;",
-			["<"] = "&lt;",
-			[">"] = "&gt;",
-			["\""] = "&quot;",
-			["'"] = "&apos;",
-		}))
-	end
-
-	local BrandMarkup = function(ShowVersion)
-		local Markup = Escape(Brand.Name)
-
-		if (ShowVersion and Brand.Version) then
-			Markup = Markup .. `  <font color="#{Theme.Muted:ToHex()}" size="11">v{Escape(Brand.Version)}</font>`
-		end
-
-		if (Brand.Subtitle) then
-			Markup = Markup .. `  <font color="#{Theme.Danger:ToHex()}" size="11">{Escape(Brand.Subtitle)}</font>`
-		end
-
-		return Markup
-	end
-
-	local Player = PlayersService.LocalPlayer
-	local PlayerGui = Player:WaitForChild("PlayerGui")
-	local Container = PlayerGui
-
-	if (type(gethui) == "function") then
-		local Success, Hidden = pcall(gethui)
-
-		if (Success and typeof(Hidden) == "Instance") then
-			Container = Hidden
-		end
-	end
-
-	for _, Parent in ipairs({ PlayerGui, Container }) do
-		local OldScreen = Parent:FindFirstChild("M-x64")
-
-		if (OldScreen) then
-			OldScreen:Destroy()
-		end
-	end
-
-	local Cleaner = Janitor.New()
-	local Closed = false
-	local CloseCallbacks = {}
-
-	local Connect = function(Signal, Callback)
-		return Cleaner:Connect(Signal, Callback)
-	end
-
-	local OnHover = function(Source, Target, Enter, Leave)
-		Connect(Source.MouseEnter, function()
-			Tween(Target, Motion.Fast, type(Enter) == "function" and Enter() or Enter)
-		end)
-
-		Connect(Source.MouseLeave, function()
-			Tween(Target, Motion.Fast, type(Leave) == "function" and Leave() or Leave)
-		end)
-	end
-
-	local Hover = function(Button, Key)
-		local Hovering = false
-		local Pressed = false
-
-		local Refresh = function()
-			local Base = type(Key) == "string" and Theme[Key] or Key
-			local Color = Base
-
-			if (Pressed) then
-				Color = Base:Lerp(Color3.new(0, 0, 0), 0.22)
-			elseif (Hovering) then
-				Color = Base:Lerp(Color3.new(1, 1, 1), 0.1)
-			end
-
-			Tween(Button, Motion.Fast, { BackgroundColor3 = Color })
-		end
-
-		Connect(Button.MouseEnter, function()
-			Hovering = true
-
-			Refresh()
-		end)
-
-		Connect(Button.MouseLeave, function()
-			Hovering = false
-			Pressed = false
-
-			Refresh()
-		end)
-
-		Connect(Button.MouseButton1Down, function()
-			Pressed = true
-
-			Refresh()
-		end)
-
-		Connect(Button.MouseButton1Up, function()
-			Pressed = false
-
-			Refresh()
-		end)
-	end
-
-	local Screen = Instance.new("ScreenGui", Container)
-	Screen.Name = "M-x64"
-	Screen.ResetOnSpawn = false
-	Screen.IgnoreGuiInset = true
-	Screen.DisplayOrder = 10
-	Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-	local ShadowLayers = {}
-
-	for Index = 1, 3 do
-		local Layer = Rect(Screen, Color3.new(0, 0, 0), UDim2.fromOffset(Width, Height))
-		Layer.Name = "Shadow"
-		Layer.BackgroundTransparency = ({ 0.9, 0.93, 0.96 })[Index]
-		Layer.ZIndex = 0
-
-		table.insert(ShadowLayers, Layer)
-	end
-
-	local Main = Rect(Screen, Theme.Background, UDim2.fromOffset(Width, Height), UDim2.fromScale(0.5, 0.5))
-	Main.Name = "Main"
-	Main.AnchorPoint = Vector2.new(0.5, 0.5)
-	Main.BackgroundTransparency = 0.14
-	Main.ClipsDescendants = true
-	Main.Active = true
-
-
-	Stroke(Main, Theme.Border)
-
-	local Scale = Instance.new("UIScale", Main)
-
-	local ActivePopup = nil
-
-	local SyncShadow = function()
-		local Factor = Scale.Scale
-
-		for Index, Layer in ipairs(ShadowLayers) do
-			local Grow = Index * 4
-
-			Layer.Visible = Main.Visible
-			Layer.AnchorPoint = Main.AnchorPoint
-			Layer.Position = Main.Position + UDim2.fromOffset(0, 6)
-			Layer.Size = UDim2.fromOffset(Main.Size.X.Offset * Factor + Grow * 2, Main.Size.Y.Offset * Factor + Grow * 2)
-		end
-	end
-
-	Main:GetPropertyChangedSignal("Position"):Connect(SyncShadow)
-	Main:GetPropertyChangedSignal("Size"):Connect(SyncShadow)
-	Main:GetPropertyChangedSignal("Visible"):Connect(SyncShadow)
-	Scale:GetPropertyChangedSignal("Scale"):Connect(SyncShadow)
-	SyncShadow()
-
-	local ClosePopup = function()
-		local Close = ActivePopup
-
-		ActivePopup = nil
-
-		if (Close) then
-			Close()
-		end
-	end
-
-	local Catcher = Instance.new("TextButton", Screen)
-	Catcher.Name = "Catcher"
-	Catcher.Size = UDim2.fromScale(1, 1)
-	Catcher.BackgroundTransparency = 1
-	Catcher.Text = ""
-	Catcher.AutoButtonColor = false
-	Catcher.Visible = false
-	Catcher.ZIndex = 19
-
-	Connect(Catcher.Activated, ClosePopup)
-
-	local OldBlur = LightingService:FindFirstChild("M-x64Blur")
-
-	if (OldBlur) then
-		OldBlur:Destroy()
-	end
-
-	local BlurEnabled = true
-	local Blur = Instance.new("BlurEffect", LightingService)
-	Blur.Name = "M-x64Blur"
-	Blur.Size = 0
-
-
-	local TitleBar = Instance.new("Frame", Main)
-	TitleBar.Name = "TitleBar"
-	TitleBar.Size = UDim2.new(1, 0, 0, BarHeight)
-	TitleBar.BackgroundTransparency = 1
-	TitleBar.BorderSizePixel = 0
-	TitleBar.ZIndex = 2
-
-
-	local Divider = Rect(Main, Theme.Border, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
-	Divider.ZIndex = 3
-
-	local DragArea = Instance.new("TextButton", TitleBar)
-	DragArea.Name = "DragArea"
-	DragArea.Size = UDim2.fromScale(1, 1)
-	DragArea.BackgroundTransparency = 1
-	DragArea.Text = ""
-	DragArea.ZIndex = 3
-
-	local Title = Instance.new("TextLabel", TitleBar)
-	Title.Name = "Title"
-	Title.Position = UDim2.fromOffset(12, 0)
-	Title.Size = UDim2.new(1, -90, 1, 0)
-	Title.TextXAlignment = Enum.TextXAlignment.Left
-	Title.BackgroundTransparency = 1
-	Title.RichText = true
-	Title.ZIndex = 4
-
-	Style(Title, BrandMarkup(true), Fonts.Bold, 14, Theme.Text)
-
-	local Painted = table.clone(Theme)
-	local ThemeScheduled = false
-
-	local Remap = function(Value, Old)
-		for _, Key in ipairs(ThemeKeys) do
-			if (Near(Value, Old[Key])) then
-				return Theme[Key]
-			end
-		end
-
-		return nil
-	end
-
-	local Repaint = function()
-		local Old = Painted
-
-		Painted = table.clone(Theme)
-
-		for _, Object in ipairs(Screen:GetDescendants()) do
-			if (Object:IsA("GuiObject")) then
-				local Background = Remap(Object.BackgroundColor3, Old)
-
-				if (Background) then
-					Object.BackgroundColor3 = Background
-				end
-
-				if (Object:IsA("TextLabel") or Object:IsA("TextButton") or Object:IsA("TextBox")) then
-					local Color = Remap(Object.TextColor3, Old)
-
-					if (Color) then
-						Object.TextColor3 = Color
-					end
-				end
-
-				if (Object:IsA("TextBox")) then
-					local Placeholder = Remap(Object.PlaceholderColor3, Old)
-
-					if (Placeholder) then
-						Object.PlaceholderColor3 = Placeholder
-					end
-				end
-
-				if (Object:IsA("ImageLabel")) then
-					local Tint = Remap(Object.ImageColor3, Old)
-
-					if (Tint) then
-						Object.ImageColor3 = Tint
-					end
-				end
-
-				if (Object:IsA("ScrollingFrame")) then
-					local Bar = Remap(Object.ScrollBarImageColor3, Old)
-
-					if (Bar) then
-						Object.ScrollBarImageColor3 = Bar
-					end
-				end
-			elseif (Object:IsA("UIStroke")) then
-				local Line = Remap(Object.Color, Old)
-
-				if (Line) then
-					Object.Color = Line
-				end
-			end
-		end
-
-		Title.Text = BrandMarkup(true)
-	end
-
-	local ApplyTheme = function(Colors)
-		for Key, Color in pairs(Colors) do
-			if (Theme[Key] ~= nil and typeof(Color) == "Color3") then
-				Theme[Key] = Color
-			end
-		end
-
-		Distinct()
-
-		if (not ThemeScheduled) then
-			ThemeScheduled = true
-
-			task.defer(function()
-				ThemeScheduled = false
-
-				if (Screen.Parent) then
-					Repaint()
-				end
-			end)
-		end
-	end
-
-	local CreateControl = function(Name, Offset, Color)
-		local Button = Instance.new("TextButton", TitleBar)
-		Button.Name = Name
-		Button.Position = UDim2.new(1, -Offset, 0, 4)
-		Button.Size = UDim2.fromOffset(20, 20)
-		Button.BackgroundTransparency = 1
-		Button.Text = ""
-		Button.ZIndex = 5
-
-		local Dot = Rect(Button, Color, UDim2.fromOffset(8, 8), UDim2.fromScale(0.5, 0.5))
-		Dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		Dot.ZIndex = 5
-
-
-		OnHover(Button, Dot, { Size = UDim2.fromOffset(12, 12) }, { Size = UDim2.fromOffset(8, 8) })
-
-		return Button
-	end
-
-	local CloseButton = CreateControl("Close", 26, Theme.Danger)
-	local MinimizeButton = CreateControl("Minimize", 66, Theme.Border)
-	local MaximizeButton = CreateControl("Maximize", 46, Theme.Muted)
-
-	local Confirming = false
-	local Ready = false
-	local Closing = false
-
-	local Content = Instance.new("Frame", Main)
-	Content.Name = "Content"
-	Content.Position = UDim2.fromOffset(0, BarHeight)
-	Content.Size = UDim2.new(1, 0, 1, -BarHeight)
-	Content.BackgroundTransparency = 1
-	Content.ClipsDescendants = true
-
-	local Sidebar = Instance.new("ScrollingFrame", Content)
-	Sidebar.Size = UDim2.new(0, 120, 1, 0)
-	Sidebar.BackgroundTransparency = 1
-	Sidebar.BorderSizePixel = 0
-	Sidebar.CanvasSize = UDim2.new()
-	Sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	Sidebar.ScrollBarThickness = 0
-
-	local Pages = Instance.new("Frame", Content)
-	Pages.Position = UDim2.fromOffset(120, 0)
-	Pages.Size = UDim2.new(1, -120, 1, 0)
-	Pages.BackgroundTransparency = 1
-	Pages.ClipsDescendants = true
-
-	local List = function(Parent, Gap, Inset)
-		local Layout = Instance.new("UIListLayout", Parent)
-		Layout.SortOrder = Enum.SortOrder.LayoutOrder
-		Layout.Padding = UDim.new(0, Gap)
-
-		local Padding = Instance.new("UIPadding", Parent)
-		Padding.PaddingTop = UDim.new(0, Inset)
-		Padding.PaddingBottom = UDim.new(0, Inset)
-		Padding.PaddingLeft = UDim.new(0, Inset)
-		Padding.PaddingRight = UDim.new(0, Inset)
-	end
-
-	List(Sidebar, 2, 6)
-
-	local SearchBox = Instance.new("TextBox", Sidebar)
-	SearchBox.Name = "Search"
-	SearchBox.LayoutOrder = 0
-	SearchBox.Size = UDim2.new(1, 0, 0, 24)
-	SearchBox.BackgroundColor3 = Theme.Raised
-	SearchBox.PlaceholderText = "Search"
-	SearchBox.PlaceholderColor3 = Theme.Muted
-	SearchBox.ClearTextOnFocus = false
-	SearchBox.ClipsDescendants = true
-
-	Style(SearchBox, "", Fonts.Regular, 12, Theme.Text)
-	SearchBox.TextXAlignment = Enum.TextXAlignment.Left
-
-	local SearchPadding = Instance.new("UIPadding", SearchBox)
-	SearchPadding.PaddingLeft = UDim.new(0, 8)
-	SearchPadding.PaddingRight = UDim.new(0, 8)
-
-	local SearchStroke = Stroke(SearchBox, Theme.Border)
-
-	local Line = Rect(Content, Theme.Border, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(120, 0))
-	Line.BackgroundTransparency = 0.4
-
-	local Grip = Instance.new("TextButton", Main)
-	Grip.Name = "Grip"
-	Grip.Size = UDim2.fromOffset(16, 16)
-	Grip.Position = UDim2.new(1, -16, 1, -16)
-	Grip.BackgroundTransparency = 1
-	Grip.Text = ""
-	Grip.AutoButtonColor = false
-	Grip.ZIndex = 6
-
-	for _, Offset in ipairs({ { 10, 4 }, { 10, 8 }, { 10, 12 }, { 6, 8 }, { 6, 12 }, { 2, 12 } }) do
-		local Dot = Rect(Grip, Theme.Muted, UDim2.fromOffset(2, 2), UDim2.fromOffset(Offset[1], Offset[2]))
-		Dot.BackgroundTransparency = 0.4
-		Dot.ZIndex = 6
-	end
-
-	local ConfigName = Options.Config == true and tostring(game.PlaceId) or (type(Options.Config) == "string" and Options.Config or nil)
-	local FilesSupported = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function"
-	local SafeName = string.gsub(ConfigName or tostring(game.PlaceId), "[^%w%-_]", "_")
-	local ConfigPath = `M-x64/{SafeName}.json`
-	local KeyPath = `M-x64/{SafeName}.key`
-	local ConfigEnabled = ConfigName ~= nil and FilesSupported
-	local Saved = {}
-	local Entries = {}
-	local Pending = {}
-	local LastWritten = nil
-
-	local ReadFile = function(Path)
-		if (not FilesSupported) then
-			return nil
-		end
-
-		local Success, Body = pcall(function()
-			if (isfile(Path)) then
-				return readfile(Path)
-			end
-
-			return nil
-		end)
-
-		return Success and Body or nil
-	end
-
-	local WriteFile = function(Path, Body)
-		if (not FilesSupported) then
-			return false
-		end
-
-		return (pcall(function()
-			if (not isfolder("M-x64")) then
-				makefolder("M-x64")
-			end
-
-			writefile(Path, Body)
-		end))
-	end
-
-	if (ConfigEnabled) then
-		local Body = ReadFile(ConfigPath)
-		local Success, Data = pcall(function()
-			return HttpService:JSONDecode(Body)
-		end)
-
-		if (Success and type(Data) == "table") then
-			Saved = Data
-		end
-	end
-
-	local Serialize = function(Entry)
-		local Value = Entry.Element.Get()
-
-		if (Entry.Kind == "Keybind") then
-			return Value and Value.Name or ""
-		end
-
-		if (Entry.Kind == "ColorPicker") then
-			return Value:ToHex()
-		end
-
-		return Value
-	end
-
-	local Restore = function(Entry, Value)
-		local Kind = Entry.Kind
-		local Set = Entry.Element.Set
-
-		if (Kind == "Toggle" and type(Value) == "boolean") then
-			Set(Value)
-		elseif (Kind == "Slider" and type(Value) == "number") then
-			Set(Value)
-		elseif (Kind == "Textbox" and type(Value) == "string") then
-			Set(Value)
-		elseif (Kind == "Dropdown" and Value ~= nil) then
-			Set(Value)
-		elseif (Kind == "ColorPicker" and type(Value) == "string") then
-			local Success, Color = pcall(Color3.fromHex, Value)
-
-			if (Success and typeof(Color) == "Color3") then
-				Set(Color)
-			end
-		elseif ((Kind == "Theme" or Kind == "Window") and type(Value) == "table") then
-			Set(Value)
-		elseif (Kind == "Keybind" and type(Value) == "string") then
-			if (Value == "") then
-				Set(nil)
-			else
-				local Success, KeyCode = pcall(function()
-					return Enum.KeyCode[Value]
-				end)
-
-				if (Success) then
-					Set(KeyCode)
-				end
-			end
-		end
-	end
-
-	local Track = function(Kind, Flag, Element, Save)
-		if (not ConfigEnabled or Save == false) then
-			return Element
-		end
-
-		local Id = Flag
-		local Count = 1
-
-		while (Entries[Id]) do
-			Count += 1
-			Id = `{Flag}#{Count}`
-		end
-
-		local Entry = { Kind = Kind, Element = Element }
-		Entry.Default = Serialize(Entry)
-		Entries[Id] = Entry
-
-		local Load = function()
-			if (Saved[Id] ~= nil) then
-				Restore(Entry, Saved[Id])
-			end
-		end
-
-		if (Ready) then
-			Load()
-		else
-			table.insert(Pending, Load)
-		end
-
-		return Element
-	end
-
-	local SaveConfig = function()
-		if (not ConfigEnabled or not Ready) then
-			return
-		end
-
-		for Id, Entry in pairs(Entries) do
-			Saved[Id] = Serialize(Entry)
-		end
-
-		local Success, Body = pcall(function()
-			return HttpService:JSONEncode(Saved)
-		end)
-
-		if (Success and Body ~= LastWritten and WriteFile(ConfigPath, Body)) then
-			LastWritten = Body
-		end
-	end
-
-	local Keybinds = {}
-	local Order = 0
-
-	local NextOrder = function()
-		Order += 1
-
-		return Order
-	end
-
-	local Run = function(Callback, ...)
-		if (Callback) then
-			task.spawn(Callback, ...)
-		end
-	end
-
-	local IsPress = function(Input)
-		return Input.UserInputType == Enum.UserInputType.MouseButton1
-			or Input.UserInputType == Enum.UserInputType.Touch
-	end
-
-	local Text = function(Parent, Value, FontFace, Size, Color)
-		local Label = Instance.new("TextLabel", Parent)
-		Label.BackgroundTransparency = 1
-		Label.TextXAlignment = Enum.TextXAlignment.Left
-
-		Style(Label, Value, FontFace, Size, Color)
-
-		return Label
-	end
-
-	local Button = function(Parent, Value, Color)
-		local Object = Instance.new("TextButton", Parent)
-		Object.BackgroundColor3 = Color
-		Object.AutoButtonColor = false
-
-		Style(Object, Value, Fonts.Medium, 12, Theme.Text)
-
-		return Object
-	end
-
-	local Card = function(Page, CardHeight)
-		local Frame = Rect(Page, Theme.Surface, UDim2.new(1, 0, 0, CardHeight))
-		Frame.LayoutOrder = NextOrder()
-		Frame.BackgroundTransparency = 0.25
-
-		OnHover(Frame, Frame, function()
-			return { BackgroundColor3 = Theme.Raised }
-		end, function()
-			return { BackgroundColor3 = Theme.Surface }
-		end)
-
-		return Frame
-	end
-
-	local Row = function(Page, Name)
-		local Frame = Card(Page, 36)
-
-		local Label = Text(Frame, Name, Fonts.Medium, 14, Theme.Text)
-		Label.Position = UDim2.fromOffset(10, 0)
-		Label.Size = UDim2.new(1, -150, 0, 36)
-		Label.TextTruncate = Enum.TextTruncate.AtEnd
-
-		return Frame
-	end
-
-	local ActiveSlider = nil
-	local SearchQuery = ""
-	local Tabs = {}
-	local InfoCreated = false
-	local HasUserTab = false
-	local Current = nil
-
-	local AddTab = function(Name, Icon)
-		local Page = Instance.new("ScrollingFrame", Pages)
-		Page.Size = UDim2.fromScale(1, 1)
-		Page.BackgroundTransparency = 1
-		Page.BorderSizePixel = 0
-		Page.CanvasSize = UDim2.new()
-		Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-		Page.ScrollingDirection = Enum.ScrollingDirection.Y
-		Page.ScrollBarThickness = 3
-		Page.ScrollBarImageColor3 = Theme.Border
-		Page.Visible = false
-
-		List(Page, 8, 12)
-
-		local Registry = {}
-
-		local RefreshPage = function()
-			local Query = SearchQuery
-			local Searching = Query ~= ""
-			local Section = nil
-			local Found = false
-
-			for _, Item in ipairs(Registry) do
-				Item.Hit = false
-
-				if (Searching and Item.Kind ~= "Divider") then
-					Item.Hit = string.find(string.lower(Item.Text), Query, 1, true) ~= nil
-				end
-
-				if (Item.Kind == "Section") then
-					Section = Item
-					Item.ChildHit = false
-				elseif (Item.Hit and Section) then
-					Section.ChildHit = true
-				end
-			end
-
-			Section = nil
-
-			for _, Item in ipairs(Registry) do
-				local Visible = true
-
-				if (Item.Kind == "Section") then
-					Section = Item
-					Visible = not Searching or Item.Hit or Item.ChildHit
-				elseif (Searching) then
-					Visible = Item.Hit or (Section ~= nil and Section.Hit)
-				elseif (Section and Section.Open == false) then
-					Visible = false
-				end
-
-				Item.Object.Visible = Visible
-
-				for _, Extra in ipairs(Item.Extras) do
-					Extra.Visible = Visible
-				end
-
-				if (Item.Hit or (Item.Kind == "Section" and Item.ChildHit)) then
-					Found = true
-				end
-			end
-
-			return not Searching or Found
-		end
-
-		local Register = function(Object, Value, Kind)
-			local Item = {
-				Object = Object,
-				Text = Value ~= nil and tostring(Value) or "",
-				Kind = Kind,
-				Hit = false,
-				ChildHit = false,
-				Extras = {},
-			}
-
-			table.insert(Registry, Item)
-			RefreshPage()
-
-			return Item
-		end
-
-		local TabButton = Button(Sidebar, "", Theme.Raised)
-		TabButton.LayoutOrder = NextOrder()
-		TabButton.Size = UDim2.new(1, 0, 0, 26)
-		TabButton.BackgroundTransparency = 1
-		TabButton.BackgroundColor3 = Theme.Accent
-
-		local Indicator = Rect(TabButton, Theme.Danger, UDim2.fromOffset(2, 0), UDim2.fromScale(0, 0.5))
-		Indicator.AnchorPoint = Vector2.new(0, 0.5)
-		Indicator.Visible = false
-		local Caption = Text(TabButton, Name, Fonts.Medium, 12, Theme.Muted)
-		Caption.Position = UDim2.fromOffset(Icon and 30 or 10, 0)
-		Caption.Size = UDim2.new(1, Icon and -34 or -14, 1, 0)
-		Caption.TextTruncate = Enum.TextTruncate.AtEnd
-
-		local Image = Instance.new("ImageLabel", TabButton)
-		Image.Position = UDim2.new(0, 9, 0.5, -7)
-		Image.Size = UDim2.fromOffset(14, 14)
-		Image.BackgroundTransparency = 1
-		Image.Image = Icon or ""
-		Image.ImageColor3 = Theme.Muted
-		Image.Visible = Icon ~= nil
-
-		local Tab = {}
-
-		Tab.Select = function()
-			ClosePopup()
-
-			if (Current and Current.Page == Page) then
-				return
-			end
-
-			if (Current) then
-				Current.Page.Visible = false
-
-				Tween(Current.Button, Motion.Fast, { BackgroundTransparency = 1 })
-				Tween(Current.Caption, Motion.Fast, { TextColor3 = Theme.Muted })
-				Tween(Current.Image, Motion.Fast, { ImageColor3 = Theme.Muted })
-				Tween(Current.Indicator, Motion.Fast, { Size = UDim2.fromOffset(2, 0) })
-			end
-
-			Current = { Page = Page, Button = TabButton, Indicator = Indicator, Caption = Caption, Image = Image }
-			Page.Visible = true
-			Page.Position = UDim2.fromOffset(0, 12)
-
-			Tween(Page, Motion.Smooth, { Position = UDim2.new() })
-			Tween(TabButton, Motion.Fast, { BackgroundTransparency = 0.75 })
-			Tween(Caption, Motion.Fast, { TextColor3 = Theme.Text })
-			Tween(Image, Motion.Fast, { ImageColor3 = Theme.Text })
-			Tween(Indicator, Motion.Smooth, { Size = UDim2.new(0, 2, 1, 0) })
-		end
-
-		Tab.AddSection = function(Value, Collapsible, Open)
-			local Label = Instance.new(Collapsible and "TextButton" or "TextLabel", Page)
-			Label.BackgroundTransparency = 1
-			Label.TextXAlignment = Enum.TextXAlignment.Left
-			Label.LayoutOrder = NextOrder()
-			Label.Size = UDim2.new(1, 0, 0, 20)
-
-			if (Collapsible) then
-				Label.AutoButtonColor = false
-			end
-
-			Style(Label, "", Fonts.Bold, 11, Theme.Muted)
-
-			local Base = string.upper(tostring(Value))
-			local Item = Register(Label, Value, "Section")
-
-			if (Collapsible) then
-				Item.Open = Open ~= false
-			end
-
-			local Paint = function()
-				if (Collapsible) then
-					Label.Text = (Item.Open and "- " or "+ ") .. Base
-				else
-					Label.Text = Base
-				end
-			end
-
-			Paint()
-			RefreshPage()
-
-			if (Collapsible) then
-				Connect(Label.Activated, function()
-					Item.Open = not Item.Open
-
-					Paint()
-					RefreshPage()
-				end)
-			end
-
-			return {
-				Set = function(NewValue)
-					Base = tostring(NewValue)
-					Item.Text = Base
-
-					Paint()
-				end,
-				Get = function()
-					return Base
-				end,
-				SetOpen = function(NewOpen)
-					if (Collapsible) then
-						Item.Open = NewOpen == true
-
-						Paint()
-						RefreshPage()
-					end
-				end,
-			}
-		end
-
-		Tab.AddDivider = function()
-			local Rule = Rect(Page, Theme.Border, UDim2.new(1, 0, 0, 1))
-			Rule.LayoutOrder = NextOrder()
-			Rule.BackgroundTransparency = 0.4
-
-			Register(Rule, "", "Divider")
-		end
-
-		Tab.AddText = function(Value)
-			local Label = Text(Page, Value, Fonts.Regular, 12, Theme.Muted)
-			Label.LayoutOrder = NextOrder()
-			Label.Size = UDim2.new(1, 0, 0, 0)
-			Label.AutomaticSize = Enum.AutomaticSize.Y
-			Label.TextWrapped = true
-
-			Register(Label, Value, "Text")
-
-			return Property(Label, "Text")
-		end
-
-		Tab.AddButton = function(Value, Callback, Description)
-			local Object = Button(Page, Description and "" or Value, Theme.Accent)
-			Object.LayoutOrder = NextOrder()
-			Object.Size = UDim2.new(1, 0, 0, Description and 44 or 30)
-
-			Hover(Object, "Accent")
-
-			Connect(Object.Activated, function()
-				Run(Callback)
-			end)
-
-			Register(Object, Value, "Button")
-
-			if (Description) then
-				local Heading = Text(Object, Value, Fonts.Medium, 12, Theme.Text)
-				Heading.Position = UDim2.fromOffset(10, 5)
-				Heading.Size = UDim2.new(1, -20, 0, 16)
-				Heading.TextTruncate = Enum.TextTruncate.AtEnd
-
-				local Detail = Text(Object, Description, Fonts.Regular, 11, Theme.Text)
-				Detail.Position = UDim2.fromOffset(10, 22)
-				Detail.Size = UDim2.new(1, -20, 0, 16)
-				Detail.TextTransparency = 0.35
-				Detail.TextTruncate = Enum.TextTruncate.AtEnd
-
-				return Property(Heading, "Text")
-			end
-
-			return Property(Object, "Text")
-		end
-
-		Tab.AddToggle = function(Value, Default, Callback)
-			local Frame = Row(Page, Value)
-			Register(Frame, Value, "Row")
-			local State = Default == true
-
-			local Track = Button(Frame, "", Theme.Raised)
-			Track.Position = UDim2.new(1, -44, 0, 10)
-			Track.Size = UDim2.fromOffset(34, 16)
-
-
-
-			local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(12, 12))
-
-
-			local Set = function(NewState, Silent)
-				State = NewState == true
-
-				Tween(Track, Motion.Fast, { BackgroundColor3 = State and Theme.Accent or Theme.Raised })
-				Tween(Knob, Motion.Fast, { Position = UDim2.fromOffset(State and 20 or 2, 2) })
-
-				if (not Silent) then
-					Run(Callback, State)
-				end
-			end
-
-			Connect(Track.Activated, function()
-				Set(not State)
-			end)
-
-			Set(State, true)
-
-			local Get = function()
-				return State
-			end
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddSlider = function(Value, Min, Max, Default, Step, Callback, Owner)
-			local Frame = Card(Page, 46)
-
-			if (Owner) then
-				table.insert(Owner.Extras, Frame)
-				RefreshPage()
-			else
-				Register(Frame, Value, "Row")
-			end
-			local Range = Max > Min and Max - Min or 1
-			Step = (type(Step) == "number" and Step > 0) and Step or 1
-
-			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
-			Label.Position = UDim2.fromOffset(10, 5)
-			Label.Size = UDim2.new(1, -90, 0, 20)
-
-			local Number = Instance.new("TextBox", Frame)
-			Number.BackgroundTransparency = 1
-			Number.ClearTextOnFocus = false
-
-			Style(Number, "", Fonts.Regular, 12, Theme.Muted)
-			Number.Position = UDim2.new(1, -70, 0, 5)
-			Number.Size = UDim2.fromOffset(60, 20)
-			Number.TextXAlignment = Enum.TextXAlignment.Right
-
-			local Hitbox = Button(Frame, "", Theme.Raised)
-			Hitbox.Position = UDim2.fromOffset(10, 27)
-			Hitbox.Size = UDim2.new(1, -20, 0, 14)
-			Hitbox.BackgroundTransparency = 1
-
-			local Track = Rect(Hitbox, Theme.Raised, UDim2.new(1, 0, 0, 3), UDim2.fromOffset(0, 5))
-
-
-
-			local Fill = Instance.new("Frame", Track)
-			Fill.BackgroundColor3 = Theme.Accent
-			Fill.BorderSizePixel = 0
-
-
-			local Amount = nil
-
-			local Set = function(NewAmount, Silent)
-				NewAmount = Min + math.round((NewAmount - Min) / Step) * Step
-				NewAmount = tonumber(string.format("%.10g", math.clamp(NewAmount, Min, Max)))
-
-				if (NewAmount == Amount) then
-					return
-				end
-
-				Amount = NewAmount
-				Number.Text = tostring(Amount)
-				Fill.Size = UDim2.fromScale((Amount - Min) / Range, 1)
-
-				if (not Silent) then
-					Run(Callback, Amount)
-				end
-			end
-
-			local Move = function(Input)
-				local Ratio = (Input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1)
-
-				Set(Min + math.clamp(Ratio, 0, 1) * (Max - Min))
-			end
-
-			Connect(Hitbox.InputBegan, function(Input)
-				if (IsPress(Input) and not ActiveSlider) then
-					ActiveSlider = { Input = Input, Move = Move, Page = Page }
-					Page.ScrollingEnabled = false
-
-					Move(Input)
-				end
-			end)
-
-			Connect(Number.FocusLost, function()
-				local Typed = tonumber(Number.Text)
-
-				if (Typed and Typed == Typed) then
-					Set(Typed)
-				end
-
-				Number.Text = tostring(Amount)
-			end)
-
-			Set(Default or Min, true)
-
-			local Get = function()
-				return Amount
-			end
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddDropdown = function(Value, Options, Callback, Multi)
-			local Frame = Row(Page, Value)
-			local Open = false
-			local Selected = nil
-			local Chosen = {}
-			local Items = {}
-			local ItemCleaner = Janitor.New()
-			local ListHeight = 0
-			local SearchHeight = 0
-			Options = table.clone(Options)
-
-			Register(Frame, Value, "Row")
-
-			local Header = Button(Frame, "Select", Theme.Raised)
-			Header.Position = UDim2.new(1, -136, 0, 7)
-			Header.Size = UDim2.fromOffset(130, 22)
-			Header.TextTruncate = Enum.TextTruncate.AtEnd
-
-			local Pixels = {}
-
-			for Index = 1, 5 do
-				local Pixel = Rect(Header, Theme.Muted, UDim2.fromOffset(2, 2), UDim2.new(1, -20 + Index * 2, 0.5, Index <= 3 and Index * 2 - 5 or 7 - Index * 2))
-
-				Pixels[Index] = Pixel
-			end
-
-			local Popup = Rect(Screen, Theme.Surface, UDim2.fromOffset(140, 40))
-			Popup.Name = "Dropdown"
-			Popup.ZIndex = 20
-			Popup.Visible = false
-
-			Stroke(Popup, Theme.Border)
-
-			local PopupScale = Instance.new("UIScale", Popup)
-
-			local Search = Instance.new("TextBox", Popup)
-			Search.Position = UDim2.fromOffset(4, 4)
-			Search.Size = UDim2.new(1, -8, 0, 22)
-			Search.BackgroundColor3 = Theme.Raised
-			Search.PlaceholderText = "Search"
-			Search.PlaceholderColor3 = Theme.Muted
-			Search.ClearTextOnFocus = false
-			Search.ClipsDescendants = true
-			Search.Visible = false
-
-			Style(Search, "", Fonts.Regular, 12, Theme.Text)
-			Stroke(Search, Theme.Border)
-
-			local Holder = Instance.new("ScrollingFrame", Popup)
-			Holder.BackgroundTransparency = 1
-			Holder.BorderSizePixel = 0
-			Holder.ScrollBarThickness = 3
-			Holder.ScrollBarImageColor3 = Theme.Border
-
-			local Get = function()
-				if (Multi) then
-					local List = {}
-
-					for _, Option in ipairs(Options) do
-						if (Chosen[Option]) then
-							table.insert(List, Option)
-						end
-					end
-
-					return List
-				end
-
-				return Selected
-			end
-
-			local IsOn = function(Option)
-				if (Multi) then
-					return Chosen[Option] == true
-				end
-
-				return Selected ~= nil and Selected == Option
-			end
-
-			local Describe = function()
-				if (Multi) then
-					local Names = {}
-
-					for _, Option in ipairs(Options) do
-						if (Chosen[Option]) then
-							table.insert(Names, tostring(Option))
-						end
-					end
-
-					return #Names == 0 and "Select" or table.concat(Names, ", ")
-				end
-
-				return Selected == nil and "Select" or tostring(Selected)
-			end
-
-			local Refresh = function()
-				Header.Text = Describe()
-
-				for Index, Item in ipairs(Items) do
-					Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Options[Index]) and Theme.Accent or Theme.Raised })
-				end
-			end
-
-			local Set = function(Option, Silent)
-				if (Multi) then
-					Chosen = {}
-
-					if (type(Option) == "table") then
-						for _, Entry in ipairs(Option) do
-							if (table.find(Options, Entry)) then
-								Chosen[Entry] = true
-							end
-						end
-					end
-				else
-					if (Option ~= nil and not table.find(Options, Option)) then
-						return
-					end
-
-					Selected = Option
-				end
-
-				Refresh()
-
-				if (not Silent) then
-					Run(Callback, Get())
-				end
-			end
-
-			local Layout = function()
-				local Query = string.lower(Search.Text)
-				local Count = 0
-
-				for _, Item in ipairs(Items) do
-					Item.Visible = Query == "" or string.find(string.lower(Item.Text), Query, 1, true) ~= nil
-
-					if (Item.Visible) then
-						Item.Position = UDim2.fromOffset(0, Count * 24)
-						Count += 1
-					end
-				end
-
-				SearchHeight = #Options > 6 and 28 or 0
-				ListHeight = math.min(math.max(Count, 1) * 24, 120)
-				Search.Visible = SearchHeight > 0
-				Holder.Position = UDim2.fromOffset(4, 4 + SearchHeight)
-				Holder.Size = UDim2.new(1, -8, 0, ListHeight)
-				Holder.CanvasSize = UDim2.fromOffset(0, Count * 24)
-				Popup.Size = UDim2.fromOffset(math.max(Header.AbsoluteSize.X / PopupScale.Scale, 140), 8 + SearchHeight + ListHeight)
-			end
-
-			local Place = function()
-				PopupScale.Scale = Scale.Scale
-
-				Layout()
-
-				local Corner = Header.AbsolutePosition
-				local Viewport = Screen.AbsoluteSize
-				local PopupWidth = Popup.Size.X.Offset * PopupScale.Scale
-				local PopupHeight = (8 + SearchHeight + ListHeight) * PopupScale.Scale
-				local Y = Corner.Y + Header.AbsoluteSize.Y + 4
-
-				if (Y + PopupHeight > Viewport.Y - 8) then
-					Y = math.max(8, Corner.Y - PopupHeight - 4)
-				end
-
-				local X = math.max(8, math.min(Corner.X, Viewport.X - PopupWidth - 8))
-
-				Popup.Position = UDim2.fromOffset(X, Y)
-			end
-
-			local Arrows = function(State)
-				for Index, Pixel in ipairs(Pixels) do
-					local Depth = 2 - math.abs(Index - 3)
-					local Offset = (State and -Depth or Depth) * 2 - (State and -1 or 1) * 2
-
-					Tween(Pixel, Motion.Smooth, { Position = UDim2.new(1, -20 + Index * 2, 0.5, Offset - 1) })
-				end
-			end
-
-			local Close = nil
-
-			Close = function()
-				if (not Open) then
-					return
-				end
-
-				Open = false
-				Popup.Visible = false
-				Search.Text = ""
-
-				if (ActivePopup == Close) then
-					ActivePopup = nil
-				end
-
-				if (ActivePopup == nil) then
-					Catcher.Visible = false
-				end
-
-				Arrows(false)
-			end
-
-			local OpenList = function()
-				ClosePopup()
-
-				Open = true
-				ActivePopup = Close
-				Catcher.Visible = true
-
-				Place()
-
-				PopupScale.Scale = Scale.Scale * 0.94
-				Popup.Visible = true
-
-				Tween(PopupScale, Motion.Spring, { Scale = Scale.Scale })
-
-				Arrows(true)
-			end
-
-			local Build = function()
-				ItemCleaner:Clean()
-
-				for _, Item in ipairs(Items) do
-					Item:Destroy()
-				end
-
-				table.clear(Items)
-
-				for _, Option in ipairs(Options) do
-					local Item = Button(Holder, tostring(Option), Theme.Raised)
-					Item.Size = UDim2.new(1, -6, 0, 22)
-
-					ItemCleaner:Connect(Item.MouseEnter, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = (IsOn(Option) and Theme.Accent or Theme.Raised):Lerp(Color3.new(1, 1, 1), 0.1) })
-					end)
-
-					ItemCleaner:Connect(Item.MouseLeave, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Option) and Theme.Accent or Theme.Raised })
-					end)
-
-					ItemCleaner:Connect(Item.Activated, function()
-						if (Multi) then
-							Chosen[Option] = not Chosen[Option] or nil
-
-							Refresh()
-							Run(Callback, Get())
-						else
-							ClosePopup()
-							Set(Option)
-						end
-					end)
-
-					table.insert(Items, Item)
-				end
-			end
-
-			local SetOptions = function(NewOptions)
-				Options = table.clone(NewOptions)
-
-				if (Multi) then
-					for Option in pairs(Chosen) do
-						if (not table.find(Options, Option)) then
-							Chosen[Option] = nil
-						end
-					end
-				elseif (Selected ~= nil and not table.find(Options, Selected)) then
-					Selected = nil
-				end
-
-				Build()
-				Refresh()
-
-				if (Open) then
-					Place()
-				end
-			end
-
-			Build()
-			Refresh()
-
-			Connect(Search:GetPropertyChangedSignal("Text"), function()
-				if (Open) then
-					Place()
-				end
-			end)
-
-			Connect(Header.Activated, function()
-				if (Open) then
-					ClosePopup()
-				else
-					OpenList()
-				end
-			end)
-
-			Connect(Screen.Destroying, function()
-				ItemCleaner:Clean()
-			end)
-
-			return { Set = Set, Get = Get, SetOptions = SetOptions }
-		end
-
-		Tab.AddTextbox = function(Value, Placeholder, Callback)
-			local Frame = Row(Page, Value)
-			Register(Frame, Value, "Row")
-
-			local Box = Instance.new("TextBox", Frame)
-			Box.Position = UDim2.new(1, -136, 0, 7)
-			Box.Size = UDim2.fromOffset(130, 22)
-			Box.BackgroundColor3 = Theme.Raised
-			Box.PlaceholderText = Placeholder
-			Box.PlaceholderColor3 = Theme.Muted
-			Box.ClearTextOnFocus = false
-			Box.ClipsDescendants = true
-
-			Style(Box, "", Fonts.Regular, 12, Theme.Text)
-
-			local BoxStroke = Stroke(Box, Theme.Border)
-
-			Connect(Box.Focused, function()
-				Tween(BoxStroke, Motion.Fast, { Color = Theme.Accent })
-			end)
-
-			Connect(Box.FocusLost, function(EnterPressed)
-				Tween(BoxStroke, Motion.Fast, { Color = Theme.Border })
-				Run(Callback, Box.Text, EnterPressed)
-			end)
-
-			local Set = function(NewText, Silent)
-				Box.Text = tostring(NewText)
-
-				if (not Silent) then
-					Run(Callback, Box.Text, false)
-				end
-			end
-
-			local Get = function()
-				return Box.Text
-			end
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddKeybind = function(Value, Default, Callback)
-			local Frame = Row(Page, Value)
-			Register(Frame, Value, "Row")
-			local Key = Default
-			local Listening = false
-
-			local KeyButton = Button(Frame, Key and Key.Name or "None", Theme.Raised)
-			KeyButton.Position = UDim2.new(1, -96, 0, 7)
-			KeyButton.Size = UDim2.fromOffset(90, 22)
-
-			Connect(KeyButton.Activated, function()
-				Listening = true
-				KeyButton.Text = "..."
-			end)
-
-			Connect(KeyButton.MouseButton2Click, function()
-				Listening = false
-				Key = nil
-				KeyButton.Text = "None"
-			end)
-
-			table.insert(Keybinds, function(Input, Processed)
-				if (Listening) then
-					if (Processed or InputService:GetFocusedTextBox()) then
-						return
-					end
-
-					Listening = false
-
-					if (Input.KeyCode ~= Enum.KeyCode.Escape) then
-						Key = Input.KeyCode
-					end
-
-					KeyButton.Text = Key and Key.Name or "None"
-				elseif (not Processed and Input.KeyCode == Key) then
-					Run(Callback, Key)
-				end
-			end)
-
-			local Set = function(NewKey)
-				Listening = false
-				Key = NewKey
-				KeyButton.Text = Key and Key.Name or "None"
-			end
-
-			local Get = function()
-				return Key
-			end
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddProgress = function(Value, Default)
-			local Frame = Card(Page, 40)
-			Register(Frame, Value, "Row")
-			local Amount = 0
-
-			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
-			Label.Position = UDim2.fromOffset(10, 5)
-			Label.Size = UDim2.new(1, -70, 0, 20)
-
-			local Percent = Text(Frame, "", Fonts.Regular, 12, Theme.Muted)
-			Percent.Position = UDim2.new(1, -60, 0, 5)
-			Percent.Size = UDim2.fromOffset(50, 20)
-			Percent.TextXAlignment = Enum.TextXAlignment.Right
-
-			local Track = Rect(Frame, Theme.Raised, UDim2.new(1, -20, 0, 3), UDim2.fromOffset(10, 30))
-			local Fill = Rect(Track, Theme.Accent, UDim2.fromScale(0, 1))
-
-			local Set = function(NewAmount)
-				Amount = math.clamp(NewAmount, 0, 100)
-				Percent.Text = `{math.round(Amount)}%`
-
-				Tween(Fill, Motion.Smooth, { Size = UDim2.fromScale(Amount / 100, 1) })
-			end
-
-			local Get = function()
-				return Amount
-			end
-
-			Set(Default or 0)
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddColorPicker = function(Value, Default, Callback)
-			local Frame = Row(Page, Value)
-			local Owner = Register(Frame, Value, "Row")
-			local Current = typeof(Default) == "Color3" and Default or Color3.new(1, 1, 1)
-			local Sliders = {}
-
-			local Swatch = Rect(Frame, Current, UDim2.fromOffset(34, 16), UDim2.new(1, -44, 0, 10))
-
-			Stroke(Swatch, Theme.Border)
-
-			local Hex = Instance.new("TextBox", Frame)
-			Hex.Position = UDim2.new(1, -126, 0, 7)
-			Hex.Size = UDim2.fromOffset(76, 22)
-			Hex.BackgroundColor3 = Theme.Raised
-			Hex.PlaceholderText = "#RRGGBB"
-			Hex.PlaceholderColor3 = Theme.Muted
-			Hex.ClearTextOnFocus = false
-			Hex.ClipsDescendants = true
-
-			Style(Hex, "", Fonts.Regular, 12, Theme.Text)
-
-			local HexStroke = Stroke(Hex, Theme.Border)
-
-			local Apply = function(Color)
-				Current = Color
-				Swatch.BackgroundColor3 = Color
-				Hex.Text = "#" .. Color:ToHex()
-			end
-
-			for _, Letter in ipairs({ "R", "G", "B" }) do
-				Sliders[Letter] = Tab.AddSlider(Letter, 0, 255, math.round(Current[Letter] * 255), 1, function()
-					Apply(Color3.fromRGB(Sliders.R.Get(), Sliders.G.Get(), Sliders.B.Get()))
-					Run(Callback, Current)
-				end, Owner)
-			end
-
-			local Set = function(Color, Silent)
-				if (typeof(Color) ~= "Color3") then
-					return
-				end
-
-				Apply(Color)
-
-				for _, Letter in ipairs({ "R", "G", "B" }) do
-					Sliders[Letter].Set(Color[Letter] * 255, true)
-				end
-
-				if (not Silent) then
-					Run(Callback, Current)
-				end
-			end
-
-			local Get = function()
-				return Current
-			end
-
-			Connect(Hex.Focused, function()
-				Tween(HexStroke, Motion.Fast, { Color = Theme.Accent })
-			end)
-
-			Connect(Hex.FocusLost, function()
-				Tween(HexStroke, Motion.Fast, { Color = Theme.Border })
-
-				local Typed = string.match(string.gsub(Hex.Text, "^%s*#?", ""), "^(%x%x%x%x%x%x)%s*$")
-
-				if (Typed) then
-					Set(Color3.fromHex(Typed))
-				else
-					Hex.Text = "#" .. Current:ToHex()
-				end
-			end)
-
-			Apply(Current)
-
-			return { Set = Set, Get = Get }
-		end
-
-		Tab.AddConfirmButton = function(Value, Callback)
-			local Object = Button(Page, Value, Theme.Raised)
-			Object.LayoutOrder = NextOrder()
-			Object.Size = UDim2.new(1, 0, 0, 30)
-			Register(Object, Value, "Button")
-
-			local Armed = false
-			local Token = 0
-
-			Hover(Object, "Raised")
-
-			local Reset = function()
-				Armed = false
-				Object.Text = Value
-				Object.TextColor3 = Theme.Text
-			end
-
-			Connect(Object.Activated, function()
-				Token += 1
-
-				if (Armed) then
-					Reset()
-					Run(Callback)
-
-					return
-				end
-
-				Armed = true
-				Object.Text = "Click again to confirm"
-				Object.TextColor3 = Theme.Danger
-
-				local ArmedAt = Token
-
-				task.delay(2.5, function()
-					if (ArmedAt == Token) then
-						Reset()
-					end
-				end)
-			end)
-
-			return Property(Object, "Text")
-		end
-
-		Tab.Button = TabButton
-
-		if (not HasUserTab) then
-			Tab.Select()
-
-			HasUserTab = InfoCreated
-		end
-
-		Connect(TabButton.Activated, Tab.Select)
-
-		table.insert(Tabs, { Select = Tab.Select, Button = TabButton, Refresh = RefreshPage })
-
-		return Tab
-	end
-
-	Connect(InputService.InputBegan, function(Input, Processed)
-		if (Input.UserInputType ~= Enum.UserInputType.Keyboard or Confirming or Closing or not Ready) then
-			return
-		end
-
-		for _, Handler in ipairs(Keybinds) do
-			Handler(Input, Processed)
-		end
-	end)
-
-	Connect(InputService.InputChanged, function(Input)
-		if (not ActiveSlider) then
-			return
-		end
-
-		if (Input == ActiveSlider.Input or Input.UserInputType == Enum.UserInputType.MouseMovement) then
-			ActiveSlider.Move(Input)
-		end
-	end)
-
-	Connect(InputService.InputEnded, function(Input)
-		if (ActiveSlider and IsPress(Input)) then
-			ActiveSlider.Page.ScrollingEnabled = true
-			ActiveSlider = nil
-		end
-	end)
-
-	local Overlay = Instance.new("TextButton", Main)
-	Overlay.Name = "Confirm"
-	Overlay.Size = UDim2.fromScale(1, 1)
-	Overlay.BackgroundColor3 = Theme.Background
-	Overlay.BackgroundTransparency = 1
-	Overlay.BorderSizePixel = 0
-	Overlay.AutoButtonColor = false
-	Overlay.Text = ""
-	Overlay.Visible = false
-	Overlay.ZIndex = 10
-
-
-	local Modal = Instance.new("CanvasGroup", Overlay)
-	Modal.Size = UDim2.fromOffset(240, 100)
-	Modal.Position = UDim2.fromScale(0.5, 0.5)
-	Modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	Modal.BackgroundColor3 = Theme.Surface
-	Modal.BorderSizePixel = 0
-	Modal.GroupTransparency = 1
-	Modal.Active = true
-
-
-	local ModalStroke = Stroke(Modal, Theme.Border)
-	ModalStroke.Transparency = 1
-
-	local ModalScale = Instance.new("UIScale", Modal)
-	ModalScale.Scale = 0.92
-
-	local Question = Instance.new("TextLabel", Modal)
-	Question.Position = UDim2.fromOffset(12, 12)
-	Question.Size = UDim2.new(1, -24, 0, 30)
-	Question.BackgroundTransparency = 1
-	Question.TextWrapped = true
-
-	Style(Question, `Close {Brand.Name}?`, Fonts.Bold, 14, Theme.Text)
-
-	local CreateModalButton = function(Text, Offset, Color)
-		local Button = Instance.new("TextButton", Modal)
-		Button.Position = UDim2.fromOffset(Offset, 60)
-		Button.Size = UDim2.fromOffset(102, 28)
-		Button.BackgroundColor3 = Theme[Color]
-		Button.AutoButtonColor = false
-
-		Style(Button, Text, Fonts.Medium, 14, Theme.Text)
-		Hover(Button, Color)
-
-		return Button
-	end
-
-	local CancelButton = CreateModalButton("Cancel", 12, "Raised")
-	local ConfirmButton = CreateModalButton("Close", 126, "Danger")
-
-	local MinWidth = 380
-	local MinHeight = 260
-	local WinW = Width
-	local WinH = Height
-	local Home = Main.Position
-	local Minimized = false
-	local Maximized = false
-	local FitScale = 1
-
-	local MinimizeOffset = function()
-		return UDim2.fromOffset(0, (WinH - BarHeight) / 2 * FitScale)
-	end
-
-	local ApplyLayout = function(Instant)
-		local Viewport = Screen.AbsoluteSize
-
-		if (Viewport.X <= 0 or Viewport.Y <= 0) then
-			return
-		end
-
-		FitScale = math.min(1, (Viewport.X - 24) / WinW, (Viewport.Y - 24) / WinH)
-
-		local Size = UDim2.fromOffset(WinW, WinH)
-		local Position = Home
-
-		if (Maximized) then
-			Size = UDim2.fromOffset((Viewport.X - 48) / FitScale, (Viewport.Y - 48) / FitScale)
-			Position = UDim2.fromScale(0.5, 0.5)
-		elseif (Minimized) then
-			Size = UDim2.fromOffset(WinW, BarHeight)
-			Position = Home - MinimizeOffset()
-		end
-
-		if (Instant) then
-			Main.Size = Size
-			Main.Position = Position
-			Scale.Scale = FitScale
-		else
-			Tween(Main, Motion.Smooth, { Size = Size, Position = Position })
-			Tween(Scale, Motion.Smooth, { Scale = FitScale })
-		end
-	end
-
-	local SetBodyVisible = function(Visible)
-		Content.Visible = Visible
-		Divider.Visible = Visible
-	end
-
-	local SetState = function(NewMinimized, NewMaximized)
-		ClosePopup()
-
-		Minimized = NewMinimized
-		Maximized = NewMaximized
-		Grip.Visible = not (NewMinimized or NewMaximized)
-
-		if (not Minimized) then
-			SetBodyVisible(true)
-		end
-
-		ApplyLayout()
-		Tween(Blur, Motion.Smooth, { Size = (Minimized or not BlurEnabled) and 0 or BlurSize })
-
-		if (Minimized) then
-			task.delay(Motion.Smooth.Time, function()
-				if (Minimized and Screen.Parent) then
-					SetBodyVisible(false)
-				end
-			end)
-		end
-	end
-
-	local ModalToken = 0
-
-	local SetConfirm = function(Show)
-		if (Closing or Confirming == Show) then
-			return
-		end
-
-		Confirming = Show
-		ModalToken += 1
-
-		local Token = ModalToken
-
-		if (Show and Minimized) then
-			SetState(false, false)
-		end
-
-		Overlay.Visible = true
-
-		local Info = Show and Motion.Smooth or Motion.Exit
-
-		Tween(Overlay, Info, { BackgroundTransparency = Show and 0.4 or 1 })
-		Tween(ModalStroke, Info, { Transparency = Show and 0 or 1 })
-		Tween(ModalScale, Info, { Scale = Show and 1 or 0.92 })
-
-		local Fade = Tween(Modal, Info, { GroupTransparency = Show and 0 or 1 })
-
-		if (not Show) then
-			Fade.Completed:Once(function()
-				if (Token == ModalToken) then
-					Overlay.Visible = false
-				end
-			end)
-		end
-	end
-
-	local Close = function()
-		if (Closing) then
-			return
-		end
-
-		Closing = true
-
-		Tween(Blur, Motion.Exit, { Size = 0 })
-
-		Tween(Scale, Motion.Exit, { Scale = 0 }).Completed:Once(function()
-			Screen:Destroy()
-		end)
-	end
-
-	Connect(InputService.InputBegan, function(Input)
-		if (Input.UserInputType ~= Enum.UserInputType.Keyboard or Closing or not Ready) then
-			return
-		end
-
-		if (Input.KeyCode == Enum.KeyCode.Escape) then
-			if (ActivePopup) then
-				ClosePopup()
-			elseif (Confirming) then
-				SetConfirm(false)
-			elseif (SearchBox:IsFocused()) then
-				SearchBox.Text = ""
-				SearchBox:ReleaseFocus()
-			end
-		elseif (Input.KeyCode == Enum.KeyCode.F and (InputService:IsKeyDown(Enum.KeyCode.LeftControl) or InputService:IsKeyDown(Enum.KeyCode.RightControl)) and Main.Visible and not Minimized and not Confirming) then
-			task.defer(function()
-				SearchBox:CaptureFocus()
-			end)
-		end
-	end)
-
-	Connect(CloseButton.Activated, function()
-		SetConfirm(true)
-	end)
-
-	Connect(CancelButton.Activated, function()
-		SetConfirm(false)
-	end)
-
-	Connect(ConfirmButton.Activated, function()
-		if (Confirming) then
-			Close()
-		end
-	end)
-
-	Connect(MinimizeButton.Activated, function()
-		if (not (Confirming or Closing)) then
-			SetState(not Minimized, false)
-		end
-	end)
-
-	Connect(MaximizeButton.Activated, function()
-		if (not (Confirming or Closing)) then
-			SetState(false, not Maximized)
-		end
-	end)
-
-	local DragInput
-	local DragStart
-	local StartHome
-
-	Connect(DragArea.InputBegan, function(Input)
-		if (DragInput or Confirming or Closing or Maximized) then
-			return
-		end
-
-		if (
-			Input.UserInputType == Enum.UserInputType.MouseButton1
-				or Input.UserInputType == Enum.UserInputType.Touch
-			) then
-			DragInput = Input
-			DragStart = Input.Position
-			StartHome = Home
-		end
-	end)
-
-	Connect(InputService.InputChanged, function(Input)
-		if (not DragInput or Confirming or Maximized) then
-			return
-		end
-
-		local IsMouse = DragInput.UserInputType == Enum.UserInputType.MouseButton1
-			and Input.UserInputType == Enum.UserInputType.MouseMovement
-
-		if (not (IsMouse or Input == DragInput)) then
-			return
-		end
-
-		local Delta = Input.Position - DragStart
-		local Viewport = Screen.AbsoluteSize
-		local BaseX = StartHome.X.Scale * Viewport.X + StartHome.X.Offset
-		local BaseY = StartHome.Y.Scale * Viewport.Y + StartHome.Y.Offset
-		local Half = WinH / 2 * FitScale
-		local X = math.clamp(BaseX + Delta.X, 40, math.max(40, Viewport.X - 40))
-		local Y = math.clamp(BaseY + Delta.Y, Half, math.max(Half, Viewport.Y + Half - BarHeight * FitScale))
-
-		Home = UDim2.new(0.5, X - Viewport.X / 2, 0.5, Y - Viewport.Y / 2)
-		Main.Position = Minimized and Home - MinimizeOffset() or Home
-	end)
-
-	Connect(InputService.InputEnded, function(Input)
-		if (not DragInput) then
-			return
-		end
-
-		if (Input == DragInput or Input.UserInputType == Enum.UserInputType.MouseButton1) then
-			DragInput = nil
-		end
-	end)
-
-	local ResizeInput = nil
-	local ResizeStart = nil
-	local ResizeBase = nil
-	local ResizeSize = nil
-
-	Connect(Grip.InputBegan, function(Input)
-		if (ResizeInput or Confirming or Closing or Minimized or Maximized or not IsPress(Input)) then
-			return
-		end
-
-		ClosePopup()
-
-		ResizeInput = Input
-		ResizeStart = Input.Position
-		ResizeBase = Home
-		ResizeSize = Vector2.new(WinW, WinH)
-	end)
-
-	Connect(InputService.InputChanged, function(Input)
-		if (not ResizeInput) then
-			return
-		end
-
-		local IsMouse = ResizeInput.UserInputType == Enum.UserInputType.MouseButton1
-			and Input.UserInputType == Enum.UserInputType.MouseMovement
-
-		if (not (IsMouse or Input == ResizeInput)) then
-			return
-		end
-
-		local Viewport = Screen.AbsoluteSize
-		local Delta = (Input.Position - ResizeStart) / FitScale
-		local NewWidth = math.clamp(ResizeSize.X + Delta.X, MinWidth, math.max(MinWidth, (Viewport.X - 24) / FitScale))
-		local NewHeight = math.clamp(ResizeSize.Y + Delta.Y, MinHeight, math.max(MinHeight, (Viewport.Y - 24) / FitScale))
-
-		WinW = NewWidth
-		WinH = NewHeight
-		Home = UDim2.new(
-			ResizeBase.X.Scale,
-			ResizeBase.X.Offset + (WinW - ResizeSize.X) * FitScale / 2,
-			ResizeBase.Y.Scale,
-			ResizeBase.Y.Offset + (WinH - ResizeSize.Y) * FitScale / 2
-		)
-
-		ApplyLayout(true)
-	end)
-
-	Connect(InputService.InputEnded, function(Input)
-		if (ResizeInput and (Input == ResizeInput or Input.UserInputType == Enum.UserInputType.MouseButton1)) then
-			ResizeInput = nil
-		end
-	end)
-
-	Connect(Screen:GetPropertyChangedSignal("AbsoluteSize"), function()
-		if (not Closing) then
-			ApplyLayout(true)
-		end
-	end)
-
-	Connect(Screen.Destroying, function()
-		SaveConfig()
-		Closed = true
-		Cleaner:Clean()
-		Blur:Destroy()
-
-		for _, Callback in ipairs(CloseCallbacks) do
-			task.spawn(Callback)
-		end
-
-		table.clear(CloseCallbacks)
-	end)
-
-	ApplyLayout(true)
-
-	Main.Visible = false
-
-	local Splash = Instance.new("CanvasGroup", Screen)
-	Splash.Name = "Splash"
-	Splash.Size = UDim2.fromOffset(300, 96)
-	Splash.Position = UDim2.new(0.5, 0, 0.5, 10)
-	Splash.AnchorPoint = Vector2.new(0.5, 0.5)
-	Splash.BackgroundColor3 = Theme.Background
-	Splash.BackgroundTransparency = 0.18
-	Splash.BorderSizePixel = 0
-	Splash.GroupTransparency = 1
-
-	Rect(Splash, Theme.Danger, UDim2.new(0, 2, 1, 0))
-
-	local SplashText = function(Value, FontFace, Size, Color, Position)
-		local Label = Instance.new("TextLabel", Splash)
-		Label.Position = Position
-		Label.Size = UDim2.new(1, -32, 0, 22)
-		Label.BackgroundTransparency = 1
-		Label.TextXAlignment = Enum.TextXAlignment.Left
-		Label.RichText = true
-
-		Style(Label, Value, FontFace, Size, Color)
-
-		return Label
-	end
-
-	SplashText(BrandMarkup(false), Fonts.Bold, 20, Theme.Text, UDim2.fromOffset(18, 16))
-
-	local Status = SplashText("", Fonts.Regular, 12, Theme.Muted, UDim2.fromOffset(18, 46))
-
-	local Segments = {}
-
-	for Index = 1, 3 do
-		local Track = Rect(Splash, Theme.Raised, UDim2.fromOffset(84, 3), UDim2.fromOffset(18 + (Index - 1) * 90, 76))
-
-		Segments[Index] = Rect(Track, Theme.Danger, UDim2.fromScale(0, 1))
-	end
-
-	local WaitUntil = function(Check, Timeout)
-		local Deadline = os.clock() + Timeout
-
-		while (not Check() and os.clock() < Deadline and Screen.Parent) do
-			task.wait(0.1)
-		end
-	end
-
-	local Steps = {
-		{ "Waiting for the game", function()
-			if (not game:IsLoaded()) then
-				game.Loaded:Wait()
-			end
-		end },
-		{ "Waiting for your character", function()
-			WaitUntil(function()
-				local Character = Player.Character
-
-				return Character ~= nil
-					and Character:FindFirstChild("HumanoidRootPart") ~= nil
-					and Character:FindFirstChildOfClass("Humanoid") ~= nil
-			end, 15)
-		end },
-		{ "Preparing the interface", function()
-			task.wait(0.25)
-		end },
-	}
-
-	local AskKey = function(System)
-		local Hidden = {}
-
-		for _, Child in ipairs(Splash:GetChildren()) do
-			if (Child:IsA("GuiObject") and Child.Visible) then
-				Child.Visible = false
-				table.insert(Hidden, Child)
-			end
-		end
-
-		local HasLink = typeof(System.GetKey) == "function"
-		local PanelHeight = HasLink and 220 or 184
-
-		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(320, PanelHeight) })
-
-		local Panel = Rect(Splash, Theme.Background, UDim2.fromScale(1, 1))
-		Panel.BackgroundTransparency = 1
-
-		local Border = Stroke(Splash, Theme.Border)
-		Splash.BackgroundTransparency = 0.24
-
-		local SplashScale = Instance.new("UIScale", Splash)
-		local Viewport = Screen.AbsoluteSize
-		SplashScale.Scale = math.min(1, (Viewport.X - 24) / 320, (Viewport.Y - 24) / PanelHeight)
-
-		Rect(Panel, Theme.Border, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
-
-		local Heading = Text(Panel, "", Fonts.Bold, 14, Theme.Text)
-		Heading.Position = UDim2.fromOffset(12, 0)
-		Heading.Size = UDim2.new(1, -110, 0, BarHeight)
-		Heading.RichText = true
-		Heading.Text = BrandMarkup(true)
-
-		local Badge = Text(Panel, "LOCKED", Fonts.Medium, 11, Theme.Muted)
-		Badge.Position = UDim2.new(1, -96, 0, 0)
-		Badge.Size = UDim2.fromOffset(60, BarHeight)
-		Badge.TextXAlignment = Enum.TextXAlignment.Right
-
-		local Subtitle = Text(Panel, System.Note or "Enter your access key to continue", Fonts.Regular, 12, Theme.Muted)
-		Subtitle.Position = UDim2.fromOffset(10, 41)
-		Subtitle.Size = UDim2.new(1, -20, 0, 32)
-		Subtitle.TextWrapped = true
-		Subtitle.TextYAlignment = Enum.TextYAlignment.Top
-
-		local Field = Rect(Panel, Theme.Surface, UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 80))
-		Field.BackgroundTransparency = 0.45
-		local FieldStroke = Stroke(Field, Theme.Border)
-
-		local Box = Instance.new("TextBox", Field)
-		Box.Position = UDim2.fromOffset(10, 0)
-		Box.Size = UDim2.new(1, -50, 1, 0)
-		Box.BackgroundTransparency = 1
-		Box.PlaceholderText = "Paste your key"
-		Box.PlaceholderColor3 = Theme.Muted
-		Box.ClearTextOnFocus = false
-		Box.ClipsDescendants = true
-		Box.TextXAlignment = Enum.TextXAlignment.Left
-
-		Style(Box, "", Fonts.Regular, 12, Theme.Text)
-
-		local Clear = Button(Field, "×", Theme.Raised)
-		Clear.Position = UDim2.new(1, -33, 0, 1)
-		Clear.Size = UDim2.fromOffset(32, 32)
-		Clear.BackgroundTransparency = 1
-		Clear.TextSize = 16
-		Clear.TextColor3 = Theme.Muted
-		Clear.Visible = false
-
-		local Feedback = Text(Panel, "", Fonts.Regular, 11, Theme.Muted)
-		Feedback.Position = UDim2.fromOffset(10, 118)
-		Feedback.Size = UDim2.new(1, -20, 0, 18)
-		Feedback.TextTruncate = Enum.TextTruncate.AtEnd
-
-		local Action = function(Value, Y, Color)
-			local Object = Button(Panel, Value, Theme[Color])
-			Object.Position = UDim2.fromOffset(10, Y)
-			Object.Size = UDim2.new(1, -20, 0, 30)
-			Hover(Object, Color)
-
-			return Object
-		end
-
-		local Submit = Action("Unlock", 142, "Accent")
-		local Link = HasLink and Action("Get a key", 178, "Raised") or nil
-
-		local Cancel = Button(Panel, "", Theme.Raised)
-		Cancel.Position = UDim2.new(1, -30, 0, 0)
-		Cancel.Size = UDim2.fromOffset(28, 28)
-		Cancel.BackgroundTransparency = 1
-
-		local Dot = Rect(Cancel, Theme.Danger, UDim2.fromOffset(8, 8), UDim2.fromScale(0.5, 0.5))
-		Dot.AnchorPoint = Vector2.new(0.5, 0.5)
-
-		OnHover(Cancel, Dot, { Size = UDim2.fromOffset(12, 12) }, { Size = UDim2.fromOffset(8, 8) })
-
-		local Accepted = false
-		local Busy = false
-		local Attempt = 0
-
-		local Show = function(Message, Color, StrokeColor)
-			Feedback.Text = Message
-			Feedback.TextColor3 = Color
-			Tween(FieldStroke, Motion.Fast, { Color = StrokeColor })
-		end
-
-		local Shake = function()
-			task.spawn(function()
-				for _, X in ipairs({ 17, 4, 14, 7, 10 }) do
-					if (not Field.Parent) then
-						return
-					end
-
-					Tween(Field, TweenInfo.new(0.05), { Position = UDim2.fromOffset(X, 80) }).Completed:Wait()
-				end
-			end)
-		end
-
-		local Trim = function(Value)
-			return (string.match(tostring(Value), "^%s*(.-)%s*$"))
-		end
-
-		local Fetch = function(Url)
-			local Done = false
-			local Success = false
-			local Body = nil
-
-			local Thread = task.spawn(function()
-				Success, Body = pcall(function()
-					return game:HttpGet(Url)
-				end)
-				Done = true
-			end)
-
-			local Deadline = os.clock() + (System.Timeout or 10)
-
-			while (not Done and os.clock() < Deadline and Screen.Parent) do
-				task.wait(0.1)
-			end
-
-			if (not Done) then
-				pcall(task.cancel, Thread)
-
-				return false, nil
-			end
-
-			return Success and type(Body) == "string", Body
-		end
-
-		local Decode = function(Body)
-			local Success, Data = pcall(function()
-				return HttpService:JSONDecode(Body)
-			end)
-
-			if (Success) then
-				return Data
-			end
-
-			return nil
-		end
-
-		local CheckUrl = function(Key)
-			local IsApi = string.find(System.Url, "{Key}", 1, true) ~= nil
-			local Url = string.gsub(System.Url, "{Key}", function()
-				return HttpService:UrlEncode(Key)
-			end)
-
-			local Reached, Body = Fetch(Url)
-
-			if (not Reached) then
-				return false, false
-			end
-
-			local Data = Decode(Body)
-
-			if (IsApi) then
-				if (type(Data) == "table") then
-					return Data.valid == true or Data.Valid == true, true
-				end
-
-				local Answer = string.lower(Trim(Body))
-
-				return Answer == "true" or Answer == "valid", true
-			end
-
-			local Entries = type(Data) == "table" and Data or string.split(Body, "\n")
-
-			for _, Entry in pairs(Entries) do
-				if ((type(Entry) == "string" or type(Entry) == "number") and Trim(Entry) == Key) then
-					return true, true
-				end
-			end
-
-			return false, true
-		end
-
-		local IsValid = function(Key)
-			if (System.Validate) then
-				local Success, Result = pcall(System.Validate, Key)
-
-				return Success and Result == true, Success
-			end
-
-			if ((System.Key ~= nil and Key == System.Key) or table.find(System.Keys or {}, Key)) then
-				return true, true
-			end
-
-			if (type(System.Url) == "string") then
-				return CheckUrl(Key)
-			end
-
-			return false, true
-		end
-
-		local Try = function()
-			if (Busy or Accepted) then
-				return
-			end
-
-			local Key = string.match(Box.Text, "^%s*(.-)%s*$")
-
-			if (Key == "") then
-				Show("Please enter a key", Theme.Danger, Theme.Danger)
-				Shake()
-
-				return
-			end
-
-			Busy = true
-			Attempt += 1
-			Box.TextEditable = false
-			Clear.Visible = false
-			Show("", Theme.Muted, Theme.Muted)
-
-			local Current = Attempt
-
-			task.spawn(function()
-				local Dots = 0
-
-				while (Busy and not Accepted and Current == Attempt and Submit.Parent) do
-					Dots = Dots % 3 + 1
-					Submit.Text = "Checking" .. string.rep(".", Dots)
-					task.wait(0.3)
-				end
-			end)
-
-			local Valid, Reached = IsValid(Key)
-
-			if (not Screen.Parent) then
-				return
-			end
-
-			Attempt += 1
-
-			if (Valid) then
-				if (System.Remember) then
-					WriteFile(KeyPath, Key)
-				end
-
-				Submit.Text = "Unlocked"
-				Badge.Text = "OPEN"
-				Show("Key accepted", Theme.Text, Theme.Text)
-				task.wait(0.7)
-				Accepted = true
-
-				return
-			end
-
-			if (Reached and System.Remember and ReadFile(KeyPath) == Key) then
-				WriteFile(KeyPath, "")
-			end
-
-			Submit.Text = "Unlock"
-			Box.TextEditable = true
-			Clear.Visible = Box.Text ~= ""
-			Show(Reached and "Invalid key, try again" or "Couldn't verify the key, try again later", Theme.Danger, Theme.Danger)
-			Shake()
-			Busy = false
-		end
-
-		Connect(Submit.Activated, Try)
-
-		Connect(Box.FocusLost, function(EnterPressed)
-			if (EnterPressed) then
-				Try()
-			elseif (not Busy) then
-				Tween(FieldStroke, Motion.Fast, { Color = Theme.Border })
-			end
-		end)
-
-		Connect(Box.Focused, function()
-			if (not Busy) then
-				Show("", Theme.Muted, Theme.Accent)
-			end
-		end)
-
-		Connect(Box:GetPropertyChangedSignal("Text"), function()
-			Clear.Visible = Box.Text ~= "" and not Busy
-		end)
-
-		Connect(Clear.Activated, function()
-			if (not Busy) then
-				Box.Text = ""
-			end
-		end)
-
-		if (Link) then
-			local Opening = false
-
-			Connect(Link.Activated, function()
-				if (Opening or Busy) then
-					return
-				end
-
-				Opening = true
-
-				local Success, Message = pcall(System.GetKey)
-
-				if (not Busy and Feedback.Parent) then
-					if (Success) then
-						Show(type(Message) == "string" and Message or "Done", Theme.Muted, Theme.Border)
-					else
-						Show("Couldn't get the link", Theme.Danger, Theme.Border)
-					end
-				end
-
-				Opening = false
-			end)
-		end
-
-		Connect(Cancel.Activated, function()
-			Screen:Destroy()
-		end)
-
-		local Remembered = System.Remember and ReadFile(KeyPath) or nil
-
-		if (type(Remembered) == "string" and Remembered ~= "") then
-			Box.Text = Remembered
-			task.spawn(Try)
-		end
-
-		while (not Accepted and Screen.Parent) do
-			task.wait(0.1)
-		end
-
-		if (not Screen.Parent) then
-			return false
-		end
-
-		Panel:Destroy()
-		Border:Destroy()
-		Splash.BackgroundTransparency = 0.18
-		SplashScale:Destroy()
-
-		for _, Child in ipairs(Hidden) do
-			Child.Visible = true
-		end
-
-		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(300, 96) })
-
-		return true
-	end
-
-	task.spawn(function()
-		Tween(Splash, Motion.Smooth, { GroupTransparency = 0, Position = UDim2.fromScale(0.5, 0.5) })
-
-		for Index, Step in ipairs(Steps) do
-			if (not Screen.Parent or Closing) then
-				return
-			end
-
-			Status.Text = Step[1]
-			Step[2]()
-
-			Tween(Segments[Index], Motion.Smooth, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
-		end
-
-		if (not Screen.Parent or Closing) then
-			return
-		end
-
-		if (Options.KeySystem and not AskKey(Options.KeySystem)) then
-			return
-		end
-
-		Status.Text = "Ready"
-
-		task.wait(0.25)
-
-		Tween(Splash, Motion.Exit, { GroupTransparency = 1, Position = UDim2.new(0.5, 0, 0.5, -10) }).Completed:Wait()
-
-		if (not Screen.Parent or Closing) then
-			return
-		end
-
-		Splash:Destroy()
-
-		Ready = true
-
-		for _, Load in ipairs(Pending) do
-			task.spawn(Load)
-		end
-
-		table.clear(Pending)
-
-		if (ConfigEnabled) then
-			task.spawn(function()
-				while (Screen.Parent) do
-					task.wait(1)
-
-					if (Screen.Parent) then
-						SaveConfig()
-					end
-				end
-			end)
-		end
-
-		Main.Visible = true
-
-		Tween(Blur, Motion.Smooth, { Size = BlurEnabled and BlurSize or 0 })
-		Scale.Scale = FitScale * 0.94
-
-		Tween(Scale, Motion.Spring, { Scale = FitScale })
-	end)
-
-	local Toasts = Instance.new("Frame", Screen)
-	Toasts.Position = UDim2.new(1, -252, 0, 12)
-	Toasts.Size = UDim2.new(0, 240, 1, -24)
-	Toasts.BackgroundTransparency = 1
-
-	local ToastLayout = Instance.new("UIListLayout", Toasts)
-	ToastLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	ToastLayout.Padding = UDim.new(0, 6)
-
-	local Notify = function(Title, Message, Duration, Type)
-		if (Closing) then
-			return
-		end
-
-		local Colors = { Success = Theme.Success, Error = Theme.Error }
-
-		local Slot = Instance.new("Frame", Toasts)
-		Slot.LayoutOrder = NextOrder()
-		Slot.Size = UDim2.new(1, 0, 0, 54)
-		Slot.BackgroundTransparency = 1
-
-		local Toast = Instance.new("CanvasGroup", Slot)
-		Toast.Size = UDim2.fromScale(1, 1)
-		Toast.Position = UDim2.fromScale(1.1, 0)
-		Toast.BackgroundColor3 = Theme.Background
-		Toast.BackgroundTransparency = 0.15
-		Toast.BorderSizePixel = 0
-
-		Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(0, 2, 1, 0))
-
-		local Heading = Text(Toast, Title, Fonts.Bold, 13, Theme.Text)
-		Heading.Position = UDim2.fromOffset(12, 8)
-		Heading.Size = UDim2.new(1, -20, 0, 18)
-		Heading.TextTruncate = Enum.TextTruncate.AtEnd
-
-		local Body = Text(Toast, Message, Fonts.Regular, 12, Theme.Muted)
-		Body.Position = UDim2.fromOffset(12, 28)
-		Body.Size = UDim2.new(1, -20, 0, 300)
-		Body.TextWrapped = true
-		Body.TextYAlignment = Enum.TextYAlignment.Top
-
-		local Resize = function()
-			Slot.Size = UDim2.new(1, 0, 0, math.max(54, 38 + Body.TextBounds.Y))
-		end
-
-		Body:GetPropertyChangedSignal("TextBounds"):Connect(Resize)
-		Resize()
-
-		local Dismissed = false
-
-		local Dismiss = function()
-			if (Dismissed or not Slot.Parent) then
-				return
-			end
-
-			Dismissed = true
-
-			Tween(Toast, Motion.Exit, { Position = UDim2.fromScale(1.1, 0), GroupTransparency = 1 }).Completed:Once(function()
-				Slot:Destroy()
-			end)
-		end
-
-		local Hit = Button(Toast, "", Theme.Background)
-		Hit.Size = UDim2.fromScale(1, 1)
-		Hit.BackgroundTransparency = 1
-		Hit.ZIndex = 5
-		Hit.Activated:Connect(Dismiss)
-
-		local Bar = Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
-		Bar.BackgroundTransparency = 0.45
-
-		Tween(Bar, TweenInfo.new(Duration or 3, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
-
-		Tween(Toast, Motion.Smooth, { Position = UDim2.new() })
-
-		task.delay(Duration or 3, Dismiss)
-	end
-
-	local SetVisible = function(Visible)
-		if (Closing or Confirming or not Ready) then
-			return
-		end
-
-		ClosePopup()
-
-		DragInput = nil
-		Main.Visible = Visible
-
-		Tween(Blur, Motion.Fast, { Size = (Visible and BlurEnabled and not Minimized) and BlurSize or 0 })
-	end
-
-	local ApplySearch = function()
-		SearchQuery = string.lower(string.match(SearchBox.Text, "^%s*(.-)%s*$"))
-
-		local First = nil
-		local CurrentFound = false
-
-		for _, Entry in ipairs(Tabs) do
-			local Found = Entry.Refresh()
-
-			Entry.Button.Visible = Found
-
-			if (Found and not First) then
-				First = Entry
-			end
-
-			if (Found and Current and Current.Button == Entry.Button) then
-				CurrentFound = true
-			end
-		end
-
-		if (SearchQuery ~= "" and not CurrentFound and First) then
-			First.Select()
-		end
-	end
-
-	Connect(SearchBox:GetPropertyChangedSignal("Text"), ApplySearch)
-
-	Connect(SearchBox.Focused, function()
-		Tween(SearchStroke, Motion.Fast, { Color = Theme.Accent })
-	end)
-
-	Connect(SearchBox.FocusLost, function()
-		Tween(SearchStroke, Motion.Fast, { Color = Theme.Border })
-	end)
-
-	local Info = AddTab("Info")
-	Info.Button.LayoutOrder = 1000000
-	InfoCreated = true
-
-	local LatestVersion = Options and Options.LatestVersion
-
-	Info.AddSection("Interface")
-	Info.AddText(`M-x64 {M.Version} BETA`)
-
-	if (LatestVersion and LatestVersion ~= M.Version) then
-		Info.AddText(`Update available: {LatestVersion}`)
-	end
-
-	local Performance = Info.AddText("")
-	local Elapsed = 0
-	local Frames = 0
-
-	Connect(RunService.Heartbeat, function(Delta)
-		Elapsed += Delta
-		Frames += 1
-
-		if (Elapsed < 1) then
-			return
-		end
-
-		if (Current.Button == Info.Button and Main.Visible and Content.Visible) then
-			Performance.Set(`FPS {math.round(Frames / Elapsed)}   Ping {math.round(Player:GetNetworkPing() * 1000)} ms`)
-		end
-
-		Elapsed = 0
-		Frames = 0
-	end)
-
-	Info.AddSection("Tools")
-
-	Track("Toggle", "Info/Blur", Info.AddToggle("Blur", true, function(State)
-		BlurEnabled = State
-
-		Tween(Blur, Motion.Fast, { Size = (State and Main.Visible and not Minimized) and BlurSize or 0 })
-	end))
-
-	local HideKey
-
-	HideKey = Info.AddKeybind("Show / hide", Enum.KeyCode.RightShift, function()
-		SetVisible(not Main.Visible)
-
-		if (not Main.Visible) then
-			local Bound = HideKey.Get()
-
-			Notify(`{Brand.Name} hidden`, Bound and `Press {Bound.Name} to show it again.` or "Use your show / hide key to bring it back.")
-		end
-	end)
-
-	Track("Keybind", "Info/ShowHide", HideKey)
-
-	Info.AddSection("Theme")
-
-	local EditKey = "Accent"
-	local Picker = nil
-
-	Info.AddDropdown("Preset", PresetNames, function(Name)
-		local Preset = Presets[Name]
-
-		if (Preset) then
-			ApplyTheme(Preset)
-			Picker.Set(Theme[EditKey], true)
-		end
-	end)
-
-	local ColorDropdown = Info.AddDropdown("Color", { "Accent", "Danger", "Background", "Surface", "Raised", "Border", "Text", "Muted" }, function(Key)
-		EditKey = Key
-
-		Picker.Set(Theme[Key], true)
-	end)
-
-	ColorDropdown.Set("Accent", true)
-
-	Picker = Info.AddColorPicker("Value", Theme.Accent, function(Color)
-		ApplyTheme({ [EditKey] = Color })
-	end)
-
-	Info.AddButton("Reset theme", function()
-		ApplyTheme(InitialTheme)
-		Picker.Set(Theme[EditKey], true)
-	end)
-
-	local ThemeElement = {}
-
-	ThemeElement.Get = function()
-		local Result = {}
-
-		for _, Key in ipairs(ThemeKeys) do
-			Result[Key] = Theme[Key]:ToHex()
-		end
-
-		return Result
-	end
-
-	ThemeElement.Set = function(Value)
-		if (type(Value) ~= "table") then
-			return
-		end
-
-		local Colors = {}
-
-		for Key, Hex in pairs(Value) do
-			if (type(Hex) == "string" and Theme[Key] ~= nil) then
-				local Success, Color = pcall(Color3.fromHex, Hex)
-
-				if (Success and typeof(Color) == "Color3") then
-					Colors[Key] = Color
-				end
-			end
-		end
-
-		ApplyTheme(Colors)
-		Picker.Set(Theme[EditKey], true)
-	end
-
-	Track("Theme", "Theme", ThemeElement)
-
-	local WindowElement = {}
-
-	WindowElement.Get = function()
-		return { WinW, WinH }
-	end
-
-	WindowElement.Set = function(Value)
-		if (type(Value) == "table" and type(Value[1]) == "number" and type(Value[2]) == "number") then
-			WinW = math.clamp(Value[1], MinWidth, 1400)
-			WinH = math.clamp(Value[2], MinHeight, 900)
-
-			ApplyLayout(true)
-		end
-	end
-
-	Track("Window", "Window", WindowElement)
-
-	if (ConfigName) then
-		Info.AddSection("Config")
-
-		if (FilesSupported) then
-			Info.AddText("Your settings are saved automatically.")
-			Info.AddConfirmButton("Reset config", function()
-				if (not Ready or Closing) then
-					return
-				end
-
-				for _, Entry in pairs(Entries) do
-					if (Entry.Kind == "Dropdown" and Entry.Default == nil) then
-						Entry.Element.Set(nil)
-					else
-						Restore(Entry, Entry.Default)
-					end
-				end
-
-				table.clear(Saved)
-				SaveConfig()
-				Notify("Config reset", "Everything is back to default.", 3, "Success")
-			end)
-		else
-			Info.AddText("Saving isn't supported here.")
-		end
-
-		Info.AddSection("Other")
-	end
-
-	Info.AddButton("Fix interface", function()
-		if (Closing) then
-			return
-		end
-
-		if (ActiveSlider) then
-			ActiveSlider.Page.ScrollingEnabled = true
-			ActiveSlider = nil
-		end
-
-		DragInput = nil
-		Home = UDim2.fromScale(0.5, 0.5)
-
-		if (not Blur.Parent) then
-			Blur = Instance.new("BlurEffect", LightingService)
-			Blur.Name = "M-x64Blur"
-		end
-
-		SetState(false, false)
-	end)
-
-	local Interface = {
-		Screen = Screen,
-		Version = M.Version,
-		SetVisible = SetVisible,
-		Destroy = Close,
-	}
-
-	local Wrap = function(Tab, TabName)
-		local Flag = function(Props)
-			return Props.Flag or `{TabName}/{Props.Text}`
-		end
-
-		local Api = {
-			Select = Tab.Select,
-		}
-
-		Api.Section = function(Props)
-			return Tab.AddSection(Props.Text, Props.Collapsible, Props.Open)
-		end
-
-		Api.Divider = function()
-			Tab.AddDivider()
-		end
-
-		Api.Label = function(Props)
-			return Tab.AddText(Props.Text)
-		end
-
-		Api.Button = function(Props)
-			return Tab.AddButton(Props.Text, Props.Callback, Props.Description)
-		end
-
-		Api.ConfirmButton = function(Props)
-			return Tab.AddConfirmButton(Props.Text, Props.Callback)
-		end
-
-		Api.Toggle = function(Props)
-			return Track("Toggle", Flag(Props), Tab.AddToggle(Props.Text, Props.Default, Props.Callback), Props.Save)
-		end
-
-		Api.Slider = function(Props)
-			return Track("Slider", Flag(Props), Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Props.Callback), Props.Save)
-		end
-
-		Api.Dropdown = function(Props)
-			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Props.Callback, Props.Multi)
-
-			Element.Set(Props.Default, true)
-
-			return Track("Dropdown", Flag(Props), Element, Props.Save)
-		end
-
-		Api.Textbox = function(Props)
-			local Element = Tab.AddTextbox(Props.Text, Props.Placeholder or "", Props.Callback)
-
-			Element.Set(Props.Default or "", true)
-
-			return Track("Textbox", Flag(Props), Element, Props.Save)
-		end
-
-		Api.Keybind = function(Props)
-			return Track("Keybind", Flag(Props), Tab.AddKeybind(Props.Text, Props.Default, Props.Callback), Props.Save)
-		end
-
-		Api.Progress = function(Props)
-			return Tab.AddProgress(Props.Text, Props.Default)
-		end
-
-		Api.ColorPicker = function(Props)
-			return Track("ColorPicker", Flag(Props), Tab.AddColorPicker(Props.Text, Props.Default, Props.Callback), Props.Save)
-		end
-
-		return Api
-	end
-
-	Interface.Tab = function(Props)
-		return Wrap(AddTab(Props.Name, Props.Icon), Props.Name)
-	end
-
-	Interface.Notify = function(Props)
-		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type)
-	end
-
-	Interface.OnClose = function(Callback)
-		if (Closed) then
-			task.spawn(Callback)
-		else
-			table.insert(CloseCallbacks, Callback)
-		end
-	end
-
-	local MainTab = nil
-
-	for _, Kind in ipairs({ "Section", "Label", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
-		Interface[Kind] = function(Props)
-			if (not MainTab) then
-				MainTab = Interface.Tab({ Name = "Main" })
-			end
-
-			return MainTab[Kind](Props)
-		end
-	end
-
-	return Interface
-end
-
-return M
+})</pre>
+                </div>
+            </article>
+
+            <article class="pg" id="p-elements" data-t="Elements" data-g="Components">
+                <p class="eyebrow">Components</p>
+                <h1>Elements</h1>
+                <p class="lead">All methods are called on a tab, for example <code>Tab.Toggle({ ... })</code>.</p>
+
+                <h2>Section and Divider</h2>
+                <div class="params" data-d="section"></div>
+                <p>Returns <code>Set(Text)</code>, <code>Get()</code> and <code>SetOpen(Boolean)</code>.
+                    <code>Tab.Divider()</code> adds a thin rule.</p>
+
+                <h2>Label</h2>
+                <p>Muted wrapped text. Returns <code>Set(Text)</code> and <code>Get()</code>.</p>
+                <div class="code">
+                    <pre>local Info = Tab.Label({ Text = "Ready" })
+Info.Set("Running")</pre>
+                </div>
+
+                <h2>Button</h2>
+                <div class="params" data-d="button"></div>
+
+                <h2>ConfirmButton</h2>
+                <p>Changes to "Click again to confirm" on the first click and runs the callback on the second. Same
+                    props as Button, without <code>Description</code>.</p>
+
+                <h2>Toggle</h2>
+                <div class="code">
+                    <pre>local Godmode = Tab.Toggle({
+	Text = "God mode",
+	Default = false,
+	Callback = function(State) end,
+})
+
+Godmode.Set(true)
+print(Godmode.Get())</pre>
+                </div>
+
+                <h2>Slider</h2>
+                <div class="params" data-d="slider"></div>
+
+                <h2>Dropdown</h2>
+                <div class="code">
+                    <pre>local Mode = Tab.Dropdown({
+	Text = "Mode",
+	Options = { "Legit", "Rage", "Off" },
+	Default = "Off",
+	Multi = false,
+	Callback = function(Value) end,
+})
+
+Mode.SetOptions({ "A", "B", "C" })</pre>
+                </div>
+                <p>The list floats above the window and closes when you click outside it. With more than 6 options a
+                    search field appears. With <code>Multi = true</code> the value is a table of selected options.</p>
+
+                <h2>Textbox</h2>
+                <div class="params" data-d="textbox"></div>
+
+                <h2>Keybind</h2>
+                <div class="params" data-d="keybind"></div>
+                <p>Click to rebind, right-click to unbind. Typing in chat does not trigger or capture a bind.</p>
+
+                <h2>Progress</h2>
+                <p>Props: <code>Text</code> and <code>Default</code> (0 to 100). Returns <code>Set(Value)</code> and
+                    <code>Get()</code>.</p>
+
+                <h2>ColorPicker</h2>
+                <p>A swatch, a hex field and R, G, B sliders. Props: <code>Text</code>, <code>Default</code>
+                    (<code>Color3</code>) and <code>Callback(Color)</code>.</p>
+
+                <h2>Flag and Save</h2>
+                <p>Toggle, Slider, Dropdown, Textbox, Keybind and ColorPicker accept two more props.</p>
+                <div class="params" data-d="flag"></div>
+            </article>
+
+            <article class="pg" id="p-interface" data-t="Interface API" data-g="Reference">
+                <p class="eyebrow">Reference</p>
+                <h1>Interface API</h1>
+                <p class="lead">What <code>M.Create</code> returns.</p>
+                <div class="params" data-d="interface"></div>
+                <p>Every saved element returns <code>Set</code> and <code>Get</code>. A tab also has
+                    <code>Select()</code>, to switch to it from code.</p>
+            </article>
+
+            <article class="pg" id="p-behavior" data-t="Behavior and FAQ" data-g="Reference">
+                <p class="eyebrow">Reference</p>
+                <h1>Behavior and FAQ</h1>
+                <p class="lead">How the library behaves at runtime.</p>
+                <h2>Behavior</h2>
+                <ul>
+                    <li><b>Roblox Studio.</b> The library does nothing and returns an inert object, so scripts do not
+                        error.</li>
+                    <li><b>Parent.</b> The GUI goes in <code>gethui()</code> when the executor has it, otherwise in
+                        PlayerGui.</li>
+                    <li><b>Toggle key.</b> <kbd>Right Shift</kbd> shows and hides the window. Rebind it in the Info tab.
+                    </li>
+                    <li><b>Resize.</b> Drag the grip in the bottom-right corner. Minimum size is 380 by 260.</li>
+                    <li><b>Close.</b> The red square in the title bar asks for confirmation first.</li>
+                    <li><b>Platform.</b> PC executors only for now.</li>
+                </ul>
+                <h2>FAQ</h2>
+                <div class="acc">
+                    <details>
+                        <summary>Nothing shows up in Studio<i data-lucide="chevron-down" class="i"></i></summary>
+                        <div class="ab">
+                            <p>This is on purpose. In Studio the library returns an inert object. Run the script in an
+                                executor.</p>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>My settings are not saved<i data-lucide="chevron-down" class="i"></i></summary>
+                        <div class="ab">
+                            <p>Set <code>Config</code> in <code>M.Create</code>. The executor must also provide
+                                <code>writefile</code>, <code>readfile</code>, <code>isfile</code>,
+                                <code>makefolder</code> and <code>isfolder</code>. Without them saving is skipped.</p>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>My key is rejected<i data-lucide="chevron-down" class="i"></i></summary>
+                        <div class="ab">
+                            <p>If you use <code>Url</code>, open the link in a browser first and check the answer
+                                format. Raise <code>Timeout</code> if your server is slow. Errors inside
+                                <code>Validate</code> count as an invalid key.</p>
+                        </div>
+                    </details>
+                    <details>
+                        <summary>How do I hide the window?<i data-lucide="chevron-down" class="i"></i></summary>
+                        <div class="ab">
+                            <p>Press <kbd>Right Shift</kbd>, or call <code>Window.SetVisible(false)</code>.</p>
+                        </div>
+                    </details>
+                </div>
+                <p class="foot">M-x64 <span id="ver2">0.20.2</span>. The library is in beta and the API may change.</p>
+            </article>
+
+            <nav class="nxt" id="nxt" aria-label="Pages"></nav>
+        </main>
+
+        <aside class="toc" id="toc" aria-label="On this page"></aside>
+    </div>
+
+    <div class="pal" id="pal" role="dialog" aria-label="Search documentation">
+        <div class="pal-b">
+            <div class="pal-i"><i data-lucide="search" class="i"></i><input id="pq" type="text"
+                    placeholder="Search documentation" autocomplete="off" aria-label="Search"><kbd class="kbd">Esc</kbd>
+            </div>
+            <div class="pal-r" id="pr"></div>
+            <div class="pal-f"><span>Up and down to move</span><span>Enter to open</span></div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            var $ = function (s, r) { return (r || document).querySelector(s); };
+            var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+            var root = document.documentElement;
+            var icons = function () { if (window.lucide) lucide.createIcons(); };
+
+            try { var t = localStorage.getItem("mx-theme"); if (t) root.setAttribute("data-theme", t); } catch (e) { }
+            $("#theme").addEventListener("click", function () {
+                var cur = root.getAttribute("data-theme") || "dark";
+                var next = cur === "dark" ? "light" : "dark";
+                root.setAttribute("data-theme", next);
+                try { localStorage.setItem("mx-theme", next); } catch (e) { }
+            });
+            if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) $("#sk").textContent = "\u2318 K";
+
+            var D = {
+                window: [
+                    ["Title", "string", '"M-x64"', "Name in the title bar."],
+                    ["Subtitle", "string | false", '"BETA"', "Tag next to the title. <code>false</code> hides it."],
+                    ["Version", "string | false", "library version", "Version label. <code>false</code> hides it."],
+                    ["Theme", "table", "", 'Starting colors as <code>Color3</code> values. See <a href="#themes">Themes</a>.'],
+                    ["Config", "true | string", "", "Turns on config saving. <code>true</code> uses the PlaceId as the file name."],
+                    ["KeySystem", "table", "", 'Asks for a key before the window opens. See <a href="#key-system">Key system</a>.'],
+                    ["LatestVersion", "string", "", "If it differs from the library version, the Info tab shows an update notice."]
+                ],
+                tab: [
+                    ["Name", "string", "", "Label in the sidebar. Also used in default flags.", 1],
+                    ["Icon", "string", "", 'Optional image asset id, for example <code>"rbxassetid://123"</code>.'],
+                    ["Loading", "boolean", "", "Starts the tab in its loading state."],
+                    ["LoadingText", "string", '"Loading..."', "Message shown while loading."]
+                ],
+                loading: [
+                    ["Load(Function, Message)", "method", "", "Starts loading, runs the function, stops loading when it ends."],
+                    ["SetLoading(State, Message)", "method", "", "Turns loading on or off by hand."],
+                    ["IsLoading()", "method", "", "Returns <code>true</code> while loading."]
+                ],
+                notify: [
+                    ["Title", "string", "window title", "Heading of the toast."],
+                    ["Text", "string", "", "Message body. The toast grows to fit it."],
+                    ["Duration", "number", "3", "Seconds. A bar shows the time left."],
+                    ["Type", "string", "", '<code>"Success"</code> or <code>"Error"</code>. Anything else uses the accent color.']
+                ],
+                keys: [
+                    ["Key", "string", "", "One key written in the script."],
+                    ["Keys", "{string}", "", "Several keys written in the script."],
+                    ["Url", "string", "", "A link to an online list: one key per line, or a JSON array. If the link contains <code>{Key}</code>, it is called as an API with the typed key."],
+                    ["Timeout", "number", "10", "Seconds to wait for the Url."],
+                    ["Validate", "function", "", "<code>function(Key) return true end</code>. Your own check. Errors count as invalid."],
+                    ["GetKey", "function", "", "If set, the screen shows a get-key button that calls it."],
+                    ["Note", "string", "", "Text under the heading."],
+                    ["Remember", "boolean", "", "Stores an accepted key in a file and reuses it next time."]
+                ],
+                colors: [
+                    ["Background", "Color3", "", "Window background."],
+                    ["Surface", "Color3", "", "Cards and rows."],
+                    ["Raised", "Color3", "", "Buttons, inputs and hover fills."],
+                    ["Border", "Color3", "", "Hairlines and outlines."],
+                    ["Text", "Color3", "", "Main text."],
+                    ["Muted", "Color3", "", "Secondary text."],
+                    ["Accent", "Color3", "", "Buttons and active states."],
+                    ["Danger", "Color3", "", "Close button and warnings."],
+                    ["Success", "Color3", "", "Success toasts."],
+                    ["Error", "Color3", "", "Error toasts."]
+                ],
+                section: [
+                    ["Text", "string", "", "Section title, shown in capitals.", 1],
+                    ["Collapsible", "boolean", "", "Click the title to fold the elements below it."],
+                    ["Open", "boolean", "true", "Initial state when collapsible."]
+                ],
+                button: [
+                    ["Text", "string", "", "Button label.", 1],
+                    ["Description", "string", "", "Optional second line."],
+                    ["Callback", "function", "", "Runs on click. Errors are caught and do not break the UI."]
+                ],
+                slider: [
+                    ["Text", "string", "", "Label.", 1],
+                    ["Min", "number", "0", "Lowest value."],
+                    ["Max", "number", "100", "Highest value."],
+                    ["Default", "number", "", "Starting value."],
+                    ["Step", "number", "1", "Increment."],
+                    ["Callback", "function", "", "Receives the new value."]
+                ],
+                textbox: [
+                    ["Text", "string", "", "Label.", 1],
+                    ["Placeholder", "string", "", "Hint shown when empty."],
+                    ["Default", "string", "", "Starting text."],
+                    ["Callback", "function", "", "Receives the text."]
+                ],
+                keybind: [
+                    ["Text", "string", "", "Label.", 1],
+                    ["Default", "Enum.KeyCode", "", "Starting key."],
+                    ["Callback", "function", "", "Runs when the key is pressed."]
+                ],
+                flag: [
+                    ["Flag", "string", '"TabName/Text"', "Name of the saved value."],
+                    ["Save", "boolean", "true", "<code>false</code> keeps the element out of the config."]
+                ],
+                interface: [
+                    ["Tab(Props)", "method", "", 'Adds a tab. See <a href="#tabs">Tabs</a>.'],
+                    ["Notify(Props)", "method", "", 'Shows a toast. See <a href="#notifications">Notifications</a>.'],
+                    ["OnClose(Callback)", "method", "", "Runs when the window is closed. Runs at once if it is already closed."],
+                    ["SetVisible(Boolean)", "method", "", "Shows or hides the window."],
+                    ["Destroy()", "method", "", "Closes the window and cleans up its connections."],
+                    ["Screen", "ScreenGui", "", "The GUI instance."],
+                    ["Version", "string", "", "Library version."],
+                    ["Section, Label, Button, ConfirmButton, Toggle, Slider, Dropdown, Textbox, Keybind, Progress, ColorPicker, Divider", "methods", "", "Shortcuts that add the element to the Main tab."]
+                ]
+            };
+            $$(".params").forEach(function (box) {
+                var rows = D[box.getAttribute("data-d")] || [];
+                box.innerHTML = rows.map(function (r) {
+                    return '<div class="pf"><div class="pf-h"><code class="pn">' + r[0].replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</code><span class="ty">' + r[1] + "</span>" +
+                        (r[2] ? '<span class="df">default ' + r[2].replace(/"/g, "&quot;") + "</span>" : "") +
+                        (r[4] ? '<span class="rq">required</span>' : "") + "</div><p>" + r[3] + "</p></div>";
+                }).join("");
+            });
+
+            var hl = function (src) {
+                var esc = src.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                return esc.replace(/(--[^\n]*)|("(?:[^"\\\n]|\\.)*")|\b(local|function|end|if|then|else|elseif|for|in|do|while|return|not|and|or|nil|true|false)\b|\b([A-Za-z_]\w*)(?=\()|\b(\d+(?:\.\d+)?)\b/g, function (m, c, s, k, f, n) {
+                    if (c) return '<span class="c">' + c + "</span>";
+                    if (s) return '<span class="s">' + s + "</span>";
+                    if (k) return '<span class="k">' + k + "</span>";
+                    if (f) return '<span class="fnc">' + f + "</span>";
+                    if (n) return '<span class="n">' + n + "</span>";
+                    return m;
+                });
+            };
+            var copyText = function (btn, text, pre) {
+                var label = btn.querySelector("span");
+                var done = function () { btn.classList.add("ok"); label.textContent = "Copied"; setTimeout(function () { btn.classList.remove("ok"); label.textContent = "Copy"; }, 1500); };
+                var fb = function () { var r = document.createRange(); r.selectNodeContents(pre); var s = getSelection(); s.removeAllRanges(); s.addRange(r); label.textContent = "Selected"; };
+                try { navigator.clipboard.writeText(text).then(done, fb); } catch (e) { fb(); }
+            };
+            var decorate = function (box) {
+                var pre = $("pre", box);
+                var f = box.getAttribute("data-f");
+                if (f && !$(".fn", box)) { var h = document.createElement("div"); h.className = "fn"; h.innerHTML = '<i data-lucide="file-code-2" class="i"></i>' + f; box.insertBefore(h, pre); }
+                if (f && /json/.test(f)) { /* plain */ } else pre.innerHTML = hl(pre.textContent);
+                var btn = document.createElement("button");
+                btn.type = "button"; btn.className = "cp"; btn.setAttribute("aria-label", "Copy code");
+                btn.innerHTML = '<i data-lucide="copy" class="i"></i><span>Copy</span>';
+                btn.addEventListener("click", function () { copyText(btn, pre.textContent, pre); });
+                box.appendChild(btn);
+            };
+
+            var gen = function () {
+                var title = $("#g-title").value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') || "My Hub";
+                var th = $("#g-theme").value, key = $("#g-key").value, cfg = $("#g-cfg").checked, ex = $("#g-ex").checked;
+                var o = ['\tTitle = "' + title + '",'];
+                if (cfg) o.push("\tConfig = true,");
+                if (th === "Gold") o.push("\tTheme = {\n\t\tAccent = Color3.fromRGB(184, 140, 28),\n\t\tDanger = Color3.fromRGB(224, 176, 52),\n\t},");
+                if (th === "Emerald Green") o.push("\tTheme = {\n\t\tAccent = Color3.fromRGB(16, 128, 84),\n\t\tDanger = Color3.fromRGB(32, 168, 112),\n\t},");
+                var ks = {
+                    url: '\t\tUrl = "https://example.com/keys.txt",',
+                    api: '\t\tUrl = "https://example.com/check?key={Key}",',
+                    fn: '\t\tValidate = function(Key)\n\t\t\treturn Key == "your-key"\n\t\tend,',
+                    keys: '\t\tKeys = { "KEY-1", "KEY-2" },'
+                };
+                if (key !== "none") o.push("\tKeySystem = {\n" + ks[key] + "\n\t\tRemember = true,\n\t},");
+                var s = 'local M = loadstring(game:HttpGet("https://raw.githubusercontent.com/miraii-x64/M-x64/refs/heads/main/index.lua"))()\n\nlocal Window = M.Create({\n' + o.join("\n") + "\n})\n";
+                if (ex) s += '\nlocal Tab = Window.Tab({ Name = "Main" })\n\nTab.Toggle({\n\tText = "Enabled",\n\tDefault = false,\n\tCallback = function(State)\n\t\tprint(State)\n\tend,\n})\n\nWindow.Notify({ Title = "Ready", Text = "Loaded", Type = "Success" })\n';
+                var pre = $("#g-out pre"); pre.textContent = s; pre.innerHTML = hl(s);
+                pre.setAttribute("data-raw", s);
+            };
+
+            $$(".code").forEach(function (b) { if (b.id !== "g-out") decorate(b); });
+            gen();
+            (function () {
+                var box = $("#g-out"), pre = $("pre", box);
+                var h = document.createElement("div"); h.className = "fn"; h.innerHTML = '<i data-lucide="file-code-2" class="i"></i>script.lua'; box.insertBefore(h, pre);
+                var btn = document.createElement("button");
+                btn.type = "button"; btn.className = "cp"; btn.setAttribute("aria-label", "Copy code");
+                btn.innerHTML = '<i data-lucide="copy" class="i"></i><span>Copy</span>';
+                btn.addEventListener("click", function () { copyText(btn, pre.getAttribute("data-raw") || pre.textContent, pre); });
+                box.appendChild(btn);
+            })();
+            $$(".gen input, .gen select").forEach(function (el) { el.addEventListener("input", gen); el.addEventListener("change", gen); });
+
+            $$(".cg").forEach(function (g) {
+                var bs = $$(".cg-t button", g), ps = $$(".cg-p", g);
+                bs.forEach(function (b, i) {
+                    b.addEventListener("click", function () {
+                        bs.forEach(function (x, j) { x.classList.toggle("on", i === j); ps[j].classList.toggle("on", i === j); });
+                    });
+                });
+            });
+
+            var pages = $$(".pg"), order = pages.map(function (p) { return p.id.slice(2); });
+            var links = $$(".side a"), toc = $("#toc"), nxt = $("#nxt"), cur = null, heads = [];
+            var title = function (id) { return $("#p-" + id).getAttribute("data-t"); };
+
+            var buildToc = function (pg) {
+                heads = $$("h2", pg);
+                heads.forEach(function (h, i) { h.id = "h-" + pg.id.slice(2) + "-" + i; });
+                toc.innerHTML = heads.length > 1 ? '<h6><i data-lucide="align-left" class="i"></i>On this page</h6><div class="toc-l">' + heads.map(function (h) { return '<a href="#" data-h="' + h.id + '">' + h.textContent + "</a>"; }).join("") + "</div>" : "";
+                $$("a", toc).forEach(function (a) { a.addEventListener("click", function (e) { e.preventDefault(); document.getElementById(a.getAttribute("data-h")).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }); });
+            };
+            var spy = function () {
+                var y = window.scrollY + 90, on = null;
+                heads.forEach(function (h) { if (h.getBoundingClientRect().top + window.scrollY <= y) on = h.id; });
+                if (!on && heads[0]) on = heads[0].id;
+                $$("a", toc).forEach(function (a) { a.classList.toggle("on", a.getAttribute("data-h") === on); });
+            };
+            var buildNext = function (id) {
+                var i = order.indexOf(id), p = order[i - 1], n = order[i + 1], h = "";
+                if (p) h += '<a href="#' + p + '"><small>Previous</small><b><i data-lucide="arrow-left" class="i"></i>' + title(p) + "</b></a>";
+                if (n) h += '<a class="r" href="#' + n + '"><small>Next</small><b>' + title(n) + '<i data-lucide="arrow-right" class="i"></i></b></a>';
+                nxt.innerHTML = h;
+            };
+
+            var show = function (id, hid) {
+                if (order.indexOf(id) < 0) id = "intro";
+                if (cur !== id) {
+                    pages.forEach(function (p) { p.classList.toggle("on", p.id === "p-" + id); });
+                    links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("data-pg") === id); });
+                    buildToc($("#p-" + id)); buildNext(id); icons();
+                    cur = id;
+                    window.scrollTo(0, 0);
+                    document.title = title(id) + " - M-x64 docs";
+                }
+                if (hid) { var el = document.getElementById(hid); if (el) el.scrollIntoView(); }
+                closeMenu(); spy();
+            };
+            var route = function () { show((location.hash || "#intro").slice(1)); };
+            addEventListener("hashchange", route);
+            addEventListener("scroll", spy, { passive: true });
+
+            var side = $("#side"), scrim = $("#scrim");
+            var closeMenu = function () { side.classList.remove("on"); scrim.classList.remove("on"); };
+            $("#menu").addEventListener("click", function () { side.classList.toggle("on"); scrim.classList.toggle("on"); });
+            scrim.addEventListener("click", closeMenu);
+
+            var idx = [];
+            pages.forEach(function (p) {
+                var id = p.id.slice(2), g = p.getAttribute("data-t");
+                idx.push({ page: id, hid: null, label: g, sub: p.getAttribute("data-g"), text: p.textContent.toLowerCase(), icon: "file-text", head: 1 });
+                $$("h2", p).forEach(function (h, i) { idx.push({ page: id, hid: "h-" + id + "-" + i, label: h.textContent, sub: g, text: h.textContent.toLowerCase(), icon: "hash", head: 1 }); });
+            });
+            var pal = $("#pal"), pq = $("#pq"), pr = $("#pr"), sel = 0, res = [];
+            var render = function () {
+                var q = pq.value.trim().toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
+                if (!toks.length) { res = idx.filter(function (x) { return !x.hid; }); }
+                else {
+                    res = idx.map(function (x) {
+                        var l = x.label.toLowerCase(), sc = 0;
+                        var inL = toks.every(function (t) { return l.indexOf(t) >= 0; });
+                        if (inL) sc = 100 - (l.indexOf(toks[0]) === 0 ? 0 : 10) + (x.hid ? 0 : 5);
+                        else if (toks.every(function (t) { return x.text.indexOf(t) >= 0; }) && !x.hid) sc = 20;
+                        return { x: x, sc: sc };
+                    }).filter(function (r) { return r.sc > 0; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 9).map(function (r) { return r.x; });
+                }
+                sel = 0;
+                pr.innerHTML = res.length ? res.map(function (r, i) {
+                    return '<a href="#' + r.page + '" data-i="' + i + '" class="' + (i === 0 ? "on" : "") + '"><i data-lucide="' + r.icon + '" class="i"></i>' + r.label.replace(/</g, "&lt;") + "<small>" + r.sub + "</small></a>";
+                }).join("") : '<div class="pal-e">No result for this search.</div>';
+                icons();
+                $$("a", pr).forEach(function (a) {
+                    a.addEventListener("click", function (e) { e.preventDefault(); go(+a.getAttribute("data-i")); });
+                    a.addEventListener("mousemove", function () { mark(+a.getAttribute("data-i")); });
+                });
+            };
+            var mark = function (i) { sel = i; $$("a", pr).forEach(function (a, j) { a.classList.toggle("on", i === j); }); };
+            var openP = function () { pal.classList.add("on"); pq.value = ""; render(); pq.focus(); };
+            var closeP = function () { pal.classList.remove("on"); };
+            var go = function (i) {
+                var r = res[i]; if (!r) return;
+                closeP(); cur = null;
+                if (location.hash.slice(1) !== r.page) { history.pushState(null, "", "#" + r.page); }
+                show(r.page, r.hid);
+            };
+            $("#open-s").addEventListener("click", openP);
+            pal.addEventListener("click", function (e) { if (e.target === pal) closeP(); });
+            pq.addEventListener("input", render);
+            addEventListener("keydown", function (e) {
+                var tag = (e.target.tagName || "").toLowerCase();
+                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); pal.classList.contains("on") ? closeP() : openP(); return; }
+                if (e.key === "/" && tag !== "input" && tag !== "textarea" && tag !== "select") { e.preventDefault(); openP(); return; }
+                if (!pal.classList.contains("on")) return;
+                if (e.key === "Escape") closeP();
+                else if (e.key === "ArrowDown") { e.preventDefault(); mark(Math.min(sel + 1, res.length - 1)); $$("a", pr)[sel] && $$("a", pr)[sel].scrollIntoView({ block: "nearest" }); }
+                else if (e.key === "ArrowUp") { e.preventDefault(); mark(Math.max(sel - 1, 0)); $$("a", pr)[sel] && $$("a", pr)[sel].scrollIntoView({ block: "nearest" }); }
+                else if (e.key === "Enter") { e.preventDefault(); go(sel); }
+            });
+
+            icons();
+            route();
+        })();
+    </script>
+
+</body>
+
+</html>
