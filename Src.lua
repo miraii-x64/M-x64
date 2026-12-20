@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.21.0"
+M.Version = "0.22.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -127,6 +127,15 @@ local Stroke = function(Parent, Color)
 	UIStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 
 	return UIStroke
+end
+
+local Glass = function(Parent, Rotation, Fade, Tint)
+	local Gradient = Instance.new("UIGradient", Parent)
+	Gradient.Rotation = Rotation
+	Gradient.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(Tint, Tint, Tint))
+	Gradient.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, Fade) })
+
+	return Gradient
 end
 
 local Style = function(Object, Text, FontFace, TextSize, Color)
@@ -422,12 +431,16 @@ M.Create = function(Options)
 	local Main = Rect(Screen, Theme.Background, UDim2.fromOffset(Width, Height), UDim2.fromScale(0.5, 0.5))
 	Main.Name = "Main"
 	Main.AnchorPoint = Vector2.new(0.5, 0.5)
-	Main.BackgroundTransparency = 0.14
+	Main.BackgroundTransparency = 0.2
 	Main.ClipsDescendants = true
 	Main.Active = true
 
+	Stroke(Main, Theme.Border).Transparency = 0.35
+	Glass(Main, 135, 0.22, 190)
 
-	Stroke(Main, Theme.Border)
+	local Sheen = Rect(Main, Color3.new(1, 1, 1), UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, 0))
+	Sheen.BackgroundTransparency = 0.86
+	Sheen.ZIndex = 8
 
 	local Scale = Instance.new("UIScale", Main)
 
@@ -948,7 +961,9 @@ M.Create = function(Options)
 		LastCard = Frame
 		CardCount = CardCount + 1
 		Frame.LayoutOrder = NextOrder()
-		Frame.BackgroundTransparency = 0.25
+		Frame.BackgroundTransparency = 0.38
+		Stroke(Frame, Color3.new(1, 1, 1)).Transparency = 0.93
+		Glass(Frame, 90, 0.3, 215)
 
 		OnHover(Frame, Frame, function()
 			return { BackgroundColor3 = Theme.Raised }
@@ -2898,7 +2913,7 @@ M.Create = function(Options)
 		Toast.Size = UDim2.fromScale(1, 1)
 		Toast.Position = UDim2.fromScale(1.1, 0)
 		Toast.BackgroundColor3 = Theme.Background
-		Toast.BackgroundTransparency = 0.15
+		Toast.BackgroundTransparency = 0.25
 		Toast.BorderSizePixel = 0
 
 		Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(0, 2, 1, 0))
