@@ -1,10 +1,43 @@
-local PlayersService = game:GetService("Players")
-local InputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local LightingService = game:GetService("Lighting")
-local RunService = game:GetService("RunService")
+local CloneRef = type(cloneref) == "function" and cloneref or nil
 
-local HttpService = game:GetService("HttpService")
+local Clone = function(Object)
+	if (CloneRef) then
+		local Success, Result = pcall(CloneRef, Object)
+
+		if (Success and typeof(Result) == "Instance") then
+			return Result
+		end
+	end
+
+	return Object
+end
+
+local Game = Clone(game)
+
+local GetService = function(Name)
+	local Success, Result = pcall(function()
+		return Game:GetService(Name)
+	end)
+
+	if (not Success or typeof(Result) ~= "Instance") then
+		Success, Result = pcall(function()
+			return Game:FindService(Name)
+		end)
+	end
+
+	if (not Success or typeof(Result) ~= "Instance") then
+		error("Service unavailable: " .. tostring(Name), 2)
+	end
+
+	return Clone(Result)
+end
+
+local PlayersService = GetService("Players")
+local InputService = GetService("UserInputService")
+local TweenService = GetService("TweenService")
+local LightingService = GetService("Lighting")
+local RunService = GetService("RunService")
+local HttpService = GetService("HttpService")
 
 local M = {}
 M.Version = "0.20.4"
@@ -689,9 +722,9 @@ M.Create = function(Options)
 		Dot.ZIndex = 6
 	end
 
-	local ConfigName = Options.Config == true and tostring(game.PlaceId) or (type(Options.Config) == "string" and Options.Config or nil)
+	local ConfigName = Options.Config == true and tostring(Game.PlaceId) or (type(Options.Config) == "string" and Options.Config or nil)
 	local FilesSupported = type(writefile) == "function" and type(readfile) == "function" and type(isfile) == "function" and type(makefolder) == "function" and type(isfolder) == "function"
-	local SafeName = string.gsub(ConfigName or tostring(game.PlaceId), "[^%w%-_]", "_")
+	local SafeName = string.gsub(ConfigName or tostring(Game.PlaceId), "[^%w%-_]", "_")
 	local ConfigPath = "M-x64/" .. SafeName .. ".json"
 	local KeyPath = "M-x64/" .. SafeName .. ".key"
 	local ConfigEnabled = ConfigName ~= nil and FilesSupported
@@ -2384,8 +2417,8 @@ M.Create = function(Options)
 
 	local Steps = {
 		{ "Waiting for the game", function()
-			if (not game:IsLoaded()) then
-				game.Loaded:Wait()
+			if (not Game:IsLoaded()) then
+				Game.Loaded:Wait()
 			end
 		end },
 		{ "Waiting for your character", function()
