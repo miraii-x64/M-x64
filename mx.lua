@@ -3,11 +3,10 @@ local InputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local LightingService = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-
 local HttpService = game:GetService("HttpService")
 
 local M = {}
-M.Version = "0.20.3"
+M.Version = "0.20.4"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -807,7 +806,20 @@ M.Create = function(Options)
 		return Order
 	end
 
-	local Quiet = Options.Silent == true
+	local Secure = Options.Secure == true
+	local Quiet = Options.Silent == true or Secure
+
+	local SafeIcon = function(Value)
+		if (not Secure) then
+			return Value
+		end
+
+		if (type(Value) == "string" and string.sub(Value, 1, 11) == "rbxasset://") then
+			return Value
+		end
+
+		return nil
+	end
 
 	local Run = function(Callback, ...)
 		if (Callback) then
@@ -879,6 +891,8 @@ M.Create = function(Options)
 	local Current = nil
 
 	local AddTab = function(Name, Icon)
+		Icon = SafeIcon(Icon)
+
 		local Page = Instance.new("ScrollingFrame", Pages)
 		Page.Size = UDim2.fromScale(1, 1)
 		Page.BackgroundTransparency = 1
