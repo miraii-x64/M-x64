@@ -146,6 +146,31 @@ local Property = function(Object, Key)
 	}
 end
 
+local Shared = _G
+
+do
+	local Success, Environment = pcall(function()
+		return type(getgenv) == "function" and getgenv() or nil
+	end)
+
+	if (Success and type(Environment) == "table") then
+		Shared = Environment
+	end
+end
+
+local Alias = function()
+	local Characters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	local Result = {}
+
+	for Index = 1, math.random(8, 14) do
+		local Pick = math.random(1, #Characters)
+
+		Result[Index] = string.sub(Characters, Pick, Pick)
+	end
+
+	return table.concat(Result)
+end
+
 local CreateStub = function()
 	local Stub = {}
 
@@ -251,6 +276,16 @@ M.Create = function(Options)
 		end
 	end
 
+	local Previous = Shared.__Mx64Session
+
+	if (type(Previous) == "table") then
+		for _, Object in ipairs({ Previous.Screen, Previous.Blur }) do
+			if (typeof(Object) == "Instance") then
+				pcall(Object.Destroy, Object)
+			end
+		end
+	end
+
 	for _, Parent in ipairs({ PlayerGui, Container }) do
 		local OldScreen = Parent:FindFirstChild("M-x64")
 
@@ -258,6 +293,9 @@ M.Create = function(Options)
 			OldScreen:Destroy()
 		end
 	end
+
+	local ScreenName = Alias()
+	local BlurName = Alias()
 
 	local Cleaner = Janitor.New()
 	local Closed = false
@@ -321,7 +359,7 @@ M.Create = function(Options)
 	end
 
 	local Screen = Instance.new("ScreenGui", Container)
-	Screen.Name = "M-x64"
+	Screen.Name = ScreenName
 	Screen.ResetOnSpawn = false
 	Screen.IgnoreGuiInset = true
 	Screen.DisplayOrder = 10
@@ -401,8 +439,12 @@ M.Create = function(Options)
 
 	local BlurEnabled = true
 	local Blur = Instance.new("BlurEffect", LightingService)
-	Blur.Name = "M-x64Blur"
+	Blur.Name = BlurName
 	Blur.Size = 0
+
+	local Session = { Screen = Screen, Blur = Blur }
+
+	Shared.__Mx64Session = Session
 
 
 	local TitleBar = Instance.new("Frame", Main)
@@ -2274,6 +2316,10 @@ M.Create = function(Options)
 	end)
 
 	Connect(Screen.Destroying, function()
+		if (Shared.__Mx64Session == Session) then
+			Shared.__Mx64Session = nil
+		end
+
 		SaveConfig()
 		Closed = true
 		Cleaner:Clean()
@@ -3088,7 +3134,8 @@ M.Create = function(Options)
 
 		if (not Blur.Parent) then
 			Blur = Instance.new("BlurEffect", LightingService)
-			Blur.Name = "M-x64Blur"
+			Blur.Name = BlurName
+			Session.Blur = Blur
 		end
 
 		SetState(false, false)
