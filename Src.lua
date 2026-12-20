@@ -3,6 +3,7 @@ local InputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local LightingService = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+
 local HttpService = game:GetService("HttpService")
 
 local M = {}
@@ -258,7 +259,7 @@ M.Create = function(Options)
 		end
 
 		if (Brand.Subtitle) then
-			Markup = Markup .. '  <font color="#' .. Theme.Danger:ToHex() .. '" size="11">' .. Escape(Brand.Subtitle) .. '</font>'
+			Markup = Markup .. '  <font color="#' .. Theme.Accent:ToHex() .. '" size="11">' .. Escape(Brand.Subtitle) .. '</font>'
 		end
 
 		return Markup
