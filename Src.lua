@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.20.4"
+M.Version = "0.21.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -110,8 +110,11 @@ local Motion = {
 	Exit = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
 }
 
+local Animate = true
+local Instant = TweenInfo.new(0)
+
 local Tween = function(Object, Info, Properties)
-	local Animation = TweenService:Create(Object, Info, Properties)
+	local Animation = TweenService:Create(Object, Animate and Info or Instant, Properties)
 
 	Animation:Play()
 
@@ -885,6 +888,8 @@ M.Create = function(Options)
 	local Secure = Options.Secure == true
 	local Quiet = Options.Silent == true or Secure
 
+	Animate = Options.Animations ~= false
+
 	local SafeIcon = function(Value)
 		if (not Secure) then
 			return Value
@@ -934,8 +939,14 @@ M.Create = function(Options)
 		return Object
 	end
 
+	local LastCard = nil
+	local CardCount = 0
+
 	local Card = function(Page, CardHeight)
 		local Frame = Rect(Page, Theme.Surface, UDim2.new(1, 0, 0, CardHeight))
+
+		LastCard = Frame
+		CardCount = CardCount + 1
 		Frame.LayoutOrder = NextOrder()
 		Frame.BackgroundTransparency = 0.25
 
@@ -2869,6 +2880,8 @@ M.Create = function(Options)
 	ToastLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	ToastLayout.Padding = UDim.new(0, 6)
 
+	local ActiveToasts = {}
+
 	local Notify = function(Title, Message, Duration, Type)
 		if (Closing) then
 			return
@@ -2927,6 +2940,22 @@ M.Create = function(Options)
 		Hit.BackgroundTransparency = 1
 		Hit.ZIndex = 5
 		Hit.Activated:Connect(Dismiss)
+
+		table.insert(ActiveToasts, { Slot = Slot, Dismiss = Dismiss })
+
+		local Alive = {}
+
+		for _, Entry in ipairs(ActiveToasts) do
+			if (Entry.Slot.Parent) then
+				table.insert(Alive, Entry)
+			end
+		end
+
+		ActiveToasts = Alive
+
+		while (#ActiveToasts > 4) do
+			table.remove(ActiveToasts, 1).Dismiss()
+		end
 
 		local Bar = Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(1, 0, 0, 2), UDim2.new(0, 0, 1, -2))
 		Bar.BackgroundTransparency = 0.45
@@ -3182,6 +3211,76 @@ M.Create = function(Options)
 		Destroy = Close,
 	}
 
+	local TipFrame = nil
+	local TipLabel = nil
+
+	local ShowTip = function(Value)
+		if (not TipFrame) then
+			TipFrame = Rect(Screen, Theme.Raised, UDim2.fromOffset(0, 0))
+			TipFrame.AutomaticSize = Enum.AutomaticSize.XY
+			TipFrame.ZIndex = 40
+			TipFrame.Visible = false
+
+			Stroke(TipFrame, Theme.Border)
+
+			local Padding = Instance.new("UIPadding", TipFrame)
+			Padding.PaddingLeft = UDim.new(0, 8)
+			Padding.PaddingRight = UDim.new(0, 8)
+			Padding.PaddingTop = UDim.new(0, 4)
+			Padding.PaddingBottom = UDim.new(0, 4)
+
+			TipLabel = Text(TipFrame, "", Fonts.Regular, 12, Theme.Text)
+			TipLabel.AutomaticSize = Enum.AutomaticSize.XY
+			TipLabel.Size = UDim2.fromOffset(0, 0)
+			TipLabel.ZIndex = 41
+		end
+
+		TipLabel.Text = Value
+		TipFrame.Visible = true
+	end
+
+	local HideTip = function()
+		if (TipFrame) then
+			TipFrame.Visible = false
+		end
+	end
+
+	local Decorate = function(Props, Element, Frame)
+		Element = type(Element) == "table" and Element or {}
+
+		if (not Frame) then
+			return Element
+		end
+
+		local Cover = Rect(Frame, Theme.Background, UDim2.fromScale(1, 1))
+		Cover.BackgroundTransparency = 0.4
+		Cover.Active = true
+		Cover.ZIndex = 10
+		Cover.Visible = Props.Disabled == true
+
+		Element.SetDisabled = function(State)
+			Cover.Visible = State == true
+		end
+
+		if (Props.Tooltip ~= nil) then
+			local Value = tostring(Props.Tooltip)
+
+			Frame.MouseEnter:Connect(function()
+				ShowTip(Value)
+			end)
+
+			Frame.MouseLeave:Connect(HideTip)
+
+			Frame.MouseMoved:Connect(function(X, Y)
+				if (TipFrame) then
+					TipFrame.Position = UDim2.fromOffset(X + 14, Y + 18)
+				end
+			end)
+		end
+
+		return Element
+	end
+
 	local Wrap = function(Tab, TabName)
 		local Flag = function(Props)
 			return Props.Flag or (tostring(TabName) .. "/" .. tostring(Props.Text))
@@ -3263,6 +3362,17 @@ M.Create = function(Options)
 			return Track("ColorPicker", Flag(Props), Tab.AddColorPicker(Props.Text, Props.Default, Props.Callback), Props.Save)
 		end
 
+		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
+			local Original = Api[Kind]
+
+			Api[Kind] = function(Props)
+				local Before = CardCount
+				local Element = Original(Props)
+
+				return Decorate(Props, Element, CardCount == Before + 1 and LastCard or nil)
+			end
+		end
+
 		return Api
 	end
 
@@ -3278,6 +3388,39 @@ M.Create = function(Options)
 
 	Interface.Notify = function(Props)
 		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type)
+	end
+
+	Interface.Group = function(Name)
+		local Label = Text(Sidebar, string.upper(tostring(Name)), Fonts.Bold, 10, Theme.Muted)
+		Label.LayoutOrder = NextOrder()
+		Label.Size = UDim2.new(1, 0, 0, 22)
+
+		local Padding = Instance.new("UIPadding", Label)
+		Padding.PaddingLeft = UDim.new(0, 10)
+	end
+
+	Interface.ExportTheme = function()
+		local Parts = {}
+
+		for _, Key in ipairs(ThemeKeys) do
+			local Color = Theme[Key]
+
+			table.insert(Parts, Key .. "=" .. math.floor(Color.R * 255 + 0.5) .. "," .. math.floor(Color.G * 255 + 0.5) .. "," .. math.floor(Color.B * 255 + 0.5))
+		end
+
+		return table.concat(Parts, ";")
+	end
+
+	Interface.ImportTheme = function(Value)
+		local Colors = {}
+
+		for Key, R, G, B in string.gmatch(tostring(Value), "(%a+)=(%d+),(%d+),(%d+)") do
+			Colors[Key] = Color3.fromRGB(math.min(255, tonumber(R)), math.min(255, tonumber(G)), math.min(255, tonumber(B)))
+		end
+
+		ApplyTheme(Colors)
+
+		return next(Colors) ~= nil
 	end
 
 	Interface.OnClose = function(Callback)
