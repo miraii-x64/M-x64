@@ -91,7 +91,6 @@ local Presets = {
 }
 
 local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
-
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
 local Fonts = {
