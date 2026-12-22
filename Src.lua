@@ -634,28 +634,66 @@ M.Create = function(Options)
 		end
 	end
 
-	local CreateControl = function(Name, Offset, Color)
-		local Button = Instance.new("TextButton", TitleBar)
-		Button.Name = Name
-		Button.Position = UDim2.new(1, -Offset, 0, 4)
-		Button.Size = UDim2.fromOffset(20, 20)
-		Button.BackgroundTransparency = 1
-		Button.Text = ""
-		Button.ZIndex = 5
+	local CreateControl = function(Name, Offset, Kind, Key, Parent)
+		local Control = Instance.new("TextButton", Parent or TitleBar)
+		Control.Name = Name
+		Control.Position = UDim2.new(1, -Offset, 0, 0)
+		Control.Size = UDim2.fromOffset(28, BarHeight - 1)
+		Control.BackgroundColor3 = Theme[Key]
+		Control.BackgroundTransparency = 1
+		Control.BorderSizePixel = 0
+		Control.AutoButtonColor = false
+		Control.Text = ""
+		Control.ZIndex = 5
 
-		local Dot = Rect(Button, Color, UDim2.fromOffset(8, 8), UDim2.fromScale(0.5, 0.5))
-		Dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		Dot.ZIndex = 5
+		local Tints = {}
 
+		local Part = function(Size, Rotation, Outline)
+			local Piece = Rect(Control, Theme.Muted, Size, UDim2.fromScale(0.5, 0.5))
+			Piece.AnchorPoint = Vector2.new(0.5, 0.5)
+			Piece.Rotation = Rotation or 0
+			Piece.ZIndex = 6
 
-		OnHover(Button, Dot, { Size = UDim2.fromOffset(12, 12) }, { Size = UDim2.fromOffset(8, 8) })
+			if (Outline) then
+				Piece.BackgroundTransparency = 1
 
-		return Button
+				table.insert(Tints, { Stroke(Piece, Theme.Muted), "Color" })
+			else
+				table.insert(Tints, { Piece, "BackgroundColor3" })
+			end
+		end
+
+		if (Kind == "Close") then
+			Part(UDim2.fromOffset(13, 1), 45)
+			Part(UDim2.fromOffset(13, 1), -45)
+		elseif (Kind == "Minimize") then
+			Part(UDim2.fromOffset(10, 1))
+		else
+			Part(UDim2.fromOffset(9, 9), 0, true)
+		end
+
+		local Paint = function(Hot)
+			Tween(Control, Motion.Fast, { BackgroundTransparency = Hot and (Key == "Danger" and 0.1 or 0.45) or 1 })
+
+			for _, Tint in ipairs(Tints) do
+				Tween(Tint[1], Motion.Fast, { [Tint[2]] = Hot and Theme.Text or Theme.Muted })
+			end
+		end
+
+		Connect(Control.MouseEnter, function()
+			Paint(true)
+		end)
+
+		Connect(Control.MouseLeave, function()
+			Paint(false)
+		end)
+
+		return Control
 	end
 
-	local CloseButton = CreateControl("Close", 26, Theme.Danger)
-	local MinimizeButton = CreateControl("Minimize", 66, Theme.Border)
-	local MaximizeButton = CreateControl("Maximize", 46, Theme.Muted)
+	local CloseButton = CreateControl("Close", 28, "Close", "Danger")
+	local MaximizeButton = CreateControl("Maximize", 56, "Maximize", "Raised")
+	local MinimizeButton = CreateControl("Minimize", 84, "Minimize", "Raised")
 
 	local Confirming = false
 	local Ready = false
@@ -3177,15 +3215,7 @@ M.Create = function(Options)
 		Badge.Size = UDim2.fromOffset(60, BarHeight)
 		Badge.TextXAlignment = Enum.TextXAlignment.Right
 
-		local Cancel = Button(Panel, "", Theme.Raised)
-		Cancel.Position = UDim2.new(1, -30, 0, 0)
-		Cancel.Size = UDim2.fromOffset(28, 28)
-		Cancel.BackgroundTransparency = 1
-
-		local Dot = Rect(Cancel, Theme.Danger, UDim2.fromOffset(8, 8), UDim2.fromScale(0.5, 0.5))
-		Dot.AnchorPoint = Vector2.new(0.5, 0.5)
-
-		OnHover(Cancel, Dot, { Size = UDim2.fromOffset(12, 12) }, { Size = UDim2.fromOffset(8, 8) })
+		local Cancel = CreateControl("Cancel", 28, "Close", "Danger", Panel)
 
 		local Title = Text(Panel, tostring(System.Title or "Access key"), Fonts.Bold, 16, Theme.Text)
 		Title.Position = UDim2.fromOffset(16, 44)
@@ -4649,14 +4679,48 @@ M.Create = function(Options)
 	end
 
 	Interface.Group = function(Name)
-		local Label = Text(Sidebar, string.upper(tostring(Name)), Fonts.Bold, 10, Theme.Muted)
+		local Holder = Instance.new("Frame", Sidebar)
+		Holder.Name = "Group"
+		Holder.LayoutOrder = NextOrder()
+		Holder.Size = UDim2.new(1, 0, 0, 30)
+		Holder.BackgroundTransparency = 1
+		Holder.BorderSizePixel = 0
 
-		Label.LayoutOrder = NextOrder()
-		Label.Size = UDim2.new(1, 0, 0, 22)
+		local Label = Text(Holder, string.upper(tostring(Name)), Fonts.Bold, 10, Theme.Muted)
+		Label.Position = UDim2.fromOffset(2, 11)
+		Label.Size = UDim2.fromOffset(0, 16)
+		Label.AutomaticSize = Enum.AutomaticSize.X
+		Label.TextTransparency = 0.3
 
-		local Padding = Instance.new("UIPadding", Label)
+		local Rule = Rect(Holder, Theme.Border, UDim2.fromOffset(0, 1), UDim2.fromOffset(0, 19))
+		Rule.BackgroundTransparency = 0.45
 
-		Padding.PaddingLeft = UDim.new(0, 10)
+		local Place = function()
+			local Start = Label.TextBounds.X + 10
+
+			Rule.Position = UDim2.fromOffset(Start, 19)
+			Rule.Size = UDim2.new(1, -Start - 2, 0, 1)
+		end
+
+		Connect(Label:GetPropertyChangedSignal("TextBounds"), Place)
+
+		Place()
+
+		local Element = {}
+
+		Element.SetText = function(Value)
+			Label.Text = string.upper(tostring(Value))
+		end
+
+		Element.SetVisible = function(State)
+			Holder.Visible = State ~= false
+		end
+
+		Element.Destroy = function()
+			Holder:Destroy()
+		end
+
+		return Element
 	end
 
 	Interface.ExportTheme = function()
