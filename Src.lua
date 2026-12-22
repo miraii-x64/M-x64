@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.24.0"
+M.Version = "0.25.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -91,7 +91,6 @@ local Presets = {
 }
 
 local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
-
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
 local Fonts = {
@@ -447,6 +446,7 @@ M.Create = function(Options)
 	local Scale = Instance.new("UIScale", Main)
 
 	local ActivePopup = nil
+	local DialogCurrent = nil
 
 	local SyncShadow = function()
 		ShadowHolder.AnchorPoint = Main.AnchorPoint
@@ -2678,7 +2678,7 @@ M.Create = function(Options)
 	end
 
 	Connect(InputService.InputBegan, function(Input, Processed)
-		if (Input.UserInputType ~= Enum.UserInputType.Keyboard or Confirming or Closing or not Ready) then
+		if (Input.UserInputType ~= Enum.UserInputType.Keyboard or Confirming or Closing or not Ready or DialogCurrent ~= nil) then
 			return
 		end
 
@@ -3134,79 +3134,48 @@ M.Create = function(Options)
 		end
 
 		local HasLink = typeof(System.GetKey) == "function"
-		local PanelHeight = HasLink and 220 or 184
+		local CanPaste = type(getclipboard) == "function"
+		local PanelWidth = 360
+		local FieldY = 108
+		local FeedbackY = FieldY + 42
+		local ButtonsY = FeedbackY + 26
+		local FooterY = ButtonsY + 44
+		local PanelHeight = System.Remember and (FooterY + 26) or (ButtonsY + 48)
 
-		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(320, PanelHeight) })
+		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(PanelWidth, PanelHeight) })
 
 		local Panel = Rect(Splash, Theme.Background, UDim2.fromScale(1, 1))
 		Panel.BackgroundTransparency = 1
 
 		local Border = Stroke(Splash, Theme.Border)
-		Splash.BackgroundTransparency = 0.24
+		Splash.BackgroundTransparency = 0.2
 
 		local SplashScale = Instance.new("UIScale", Splash)
 		local Viewport = Screen.AbsoluteSize
-		SplashScale.Scale = math.min(1, (Viewport.X - 24) / 320, (Viewport.Y - 24) / PanelHeight)
+		SplashScale.Scale = math.min(1, (Viewport.X - 24) / PanelWidth, (Viewport.Y - 24) / PanelHeight)
+
+		local Sheen = Rect(Panel, Color3.new(1, 1, 1), UDim2.new(1, 0, 0, 1))
+		Sheen.BackgroundTransparency = 0.86
 
 		Rect(Panel, Theme.Border, UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, BarHeight - 1))
 
-		local Heading = Text(Panel, "", Fonts.Bold, 14, Theme.Text)
-		Heading.Position = UDim2.fromOffset(12, 0)
-		Heading.Size = UDim2.new(1, -110, 0, BarHeight)
+		local Logo = Text(Panel, LogoMarkup(), Fonts.Bold, 17, Theme.Text)
+		Logo.Position = UDim2.fromOffset(10, 0)
+		Logo.Size = UDim2.fromOffset(28, BarHeight)
+		Logo.TextXAlignment = Enum.TextXAlignment.Center
+		Logo.RichText = true
+
+		Rect(Panel, Theme.Border, UDim2.fromOffset(1, 12), UDim2.fromOffset(44, 8))
+
+		local Heading = Text(Panel, BrandMarkup(true), Fonts.Bold, 14, Theme.Text)
+		Heading.Position = UDim2.fromOffset(54, 0)
+		Heading.Size = UDim2.new(1, -150, 0, BarHeight)
 		Heading.RichText = true
-		Heading.Text = BrandMarkup(true)
 
 		local Badge = Text(Panel, "LOCKED", Fonts.Medium, 11, Theme.Muted)
 		Badge.Position = UDim2.new(1, -96, 0, 0)
 		Badge.Size = UDim2.fromOffset(60, BarHeight)
 		Badge.TextXAlignment = Enum.TextXAlignment.Right
-
-		local Subtitle = Text(Panel, System.Note or "Enter your access key to continue", Fonts.Regular, 12, Theme.Muted)
-		Subtitle.Position = UDim2.fromOffset(10, 41)
-		Subtitle.Size = UDim2.new(1, -20, 0, 32)
-		Subtitle.TextWrapped = true
-		Subtitle.TextYAlignment = Enum.TextYAlignment.Top
-
-		local Field = Rect(Panel, Theme.Surface, UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 80))
-		Field.BackgroundTransparency = 0.45
-		local FieldStroke = Stroke(Field, Theme.Border)
-
-		local Box = Instance.new("TextBox", Field)
-		Box.Position = UDim2.fromOffset(10, 0)
-		Box.Size = UDim2.new(1, -50, 1, 0)
-		Box.BackgroundTransparency = 1
-		Box.PlaceholderText = "Paste your key"
-		Box.PlaceholderColor3 = Theme.Muted
-		Box.ClearTextOnFocus = false
-		Box.ClipsDescendants = true
-		Box.TextXAlignment = Enum.TextXAlignment.Left
-
-		Style(Box, "", Fonts.Regular, 12, Theme.Text)
-
-		local Clear = Button(Field, "×", Theme.Raised)
-		Clear.Position = UDim2.new(1, -33, 0, 1)
-		Clear.Size = UDim2.fromOffset(32, 32)
-		Clear.BackgroundTransparency = 1
-		Clear.TextSize = 16
-		Clear.TextColor3 = Theme.Muted
-		Clear.Visible = false
-
-		local Feedback = Text(Panel, "", Fonts.Regular, 11, Theme.Muted)
-		Feedback.Position = UDim2.fromOffset(10, 118)
-		Feedback.Size = UDim2.new(1, -20, 0, 18)
-		Feedback.TextTruncate = Enum.TextTruncate.AtEnd
-
-		local Action = function(Value, Y, Color)
-			local Object = Button(Panel, Value, Theme[Color])
-			Object.Position = UDim2.fromOffset(10, Y)
-			Object.Size = UDim2.new(1, -20, 0, 30)
-			Hover(Object, Color)
-
-			return Object
-		end
-
-		local Submit = Action("Unlock", 142, "Accent")
-		local Link = HasLink and Action("Get a key", 178, "Raised") or nil
 
 		local Cancel = Button(Panel, "", Theme.Raised)
 		Cancel.Position = UDim2.new(1, -30, 0, 0)
@@ -3218,24 +3187,119 @@ M.Create = function(Options)
 
 		OnHover(Cancel, Dot, { Size = UDim2.fromOffset(12, 12) }, { Size = UDim2.fromOffset(8, 8) })
 
+		local Title = Text(Panel, tostring(System.Title or "Access key"), Fonts.Bold, 16, Theme.Text)
+		Title.Position = UDim2.fromOffset(16, 44)
+		Title.Size = UDim2.new(1, -32, 0, 22)
+
+		local Subtitle = Text(Panel, System.Note or "Enter your access key to continue", Fonts.Regular, 12, Theme.Muted)
+		Subtitle.Position = UDim2.fromOffset(16, 68)
+		Subtitle.Size = UDim2.new(1, -32, 0, 30)
+		Subtitle.TextWrapped = true
+		Subtitle.TextYAlignment = Enum.TextYAlignment.Top
+
+		local Field = Rect(Panel, Theme.Surface, UDim2.new(1, -32, 0, 36), UDim2.fromOffset(16, FieldY))
+		Field.BackgroundTransparency = 0.3
+
+		local FieldStroke = Stroke(Field, Theme.Border)
+
+		local Prefix = Text(Field, "KEY", Fonts.Bold, 10, Theme.Muted)
+		Prefix.Position = UDim2.fromOffset(10, 0)
+		Prefix.Size = UDim2.fromOffset(28, 36)
+
+		Rect(Field, Theme.Border, UDim2.fromOffset(1, 16), UDim2.fromOffset(40, 10))
+
+		local Box = Instance.new("TextBox", Field)
+		Box.Position = UDim2.fromOffset(50, 0)
+		Box.Size = UDim2.new(1, -108, 1, 0)
+		Box.BackgroundTransparency = 1
+		Box.PlaceholderText = "Paste your key"
+		Box.PlaceholderColor3 = Theme.Muted
+		Box.ClearTextOnFocus = false
+		Box.ClipsDescendants = true
+		Box.TextXAlignment = Enum.TextXAlignment.Left
+
+		Style(Box, "", Fonts.Regular, 12, Theme.Text)
+
+		local Side = Button(Field, "", Theme.Raised)
+		Side.Position = UDim2.new(1, -52, 0, 6)
+		Side.Size = UDim2.fromOffset(46, 24)
+		Side.Visible = CanPaste
+
+		Hover(Side, "Raised")
+
+		local Pip = Rect(Panel, Theme.Muted, UDim2.fromOffset(6, 6), UDim2.fromOffset(18, FeedbackY + 5))
+		Pip.Visible = false
+
+		local Feedback = Text(Panel, "", Fonts.Regular, 11, Theme.Muted)
+		Feedback.Position = UDim2.fromOffset(30, FeedbackY)
+		Feedback.Size = UDim2.new(1, -46, 0, 16)
+		Feedback.TextTruncate = Enum.TextTruncate.AtEnd
+
+		local Action = function(Value, Position, Size, Color)
+			local Object = Button(Panel, Value, Theme[Color])
+			Object.Position = Position
+			Object.Size = Size
+			Object.TextSize = 13
+
+			Hover(Object, Color)
+
+			return Object
+		end
+
+		local Submit = nil
+		local Link = nil
+
+		if (HasLink) then
+			Link = Action("Get a key", UDim2.fromOffset(16, ButtonsY), UDim2.fromOffset(110, 32), "Raised")
+			Submit = Action("Unlock", UDim2.fromOffset(134, ButtonsY), UDim2.new(1, -150, 0, 32), "Accent")
+		else
+			Submit = Action("Unlock", UDim2.fromOffset(16, ButtonsY), UDim2.new(1, -32, 0, 32), "Accent")
+		end
+
+		if (System.Remember) then
+			local Footer = Text(Panel, "Your key is remembered on this device", Fonts.Regular, 11, Theme.Muted)
+			Footer.Position = UDim2.fromOffset(16, FooterY)
+			Footer.Size = UDim2.new(1, -32, 0, 14)
+			Footer.TextTransparency = 0.25
+		end
+
 		local Accepted = false
 		local Busy = false
 		local Attempt = 0
 
+		local SyncSide = function()
+			if (Busy) then
+				Side.Visible = false
+			elseif (Box.Text ~= "") then
+				Side.Text = "Clear"
+				Side.Visible = true
+			elseif (CanPaste) then
+				Side.Text = "Paste"
+				Side.Visible = true
+			else
+				Side.Visible = false
+			end
+		end
+
+		SyncSide()
+
 		local Show = function(Message, Color, StrokeColor)
 			Feedback.Text = Message
 			Feedback.TextColor3 = Color
+			Pip.BackgroundColor3 = Color
+			Pip.Visible = Message ~= ""
+
 			Tween(FieldStroke, Motion.Fast, { Color = StrokeColor })
 		end
 
 		local Shake = function()
 			task.spawn(function()
-				for _, X in ipairs({ 17, 4, 14, 7, 10 }) do
+				for _, X in ipairs({ 23, 10, 20, 13, 16 }) do
 					if (not Field.Parent) then
 						return
 					end
 
-					Tween(Field, TweenInfo.new(0.05), { Position = UDim2.fromOffset(X, 80) }).Completed:Wait()
+					Tween(Field, TweenInfo.new(0.05), { Position = UDim2.fromOffset(X, FieldY) }).Completed:Wait()
 				end
 			end)
 		end
@@ -3353,7 +3417,8 @@ M.Create = function(Options)
 			Busy = true
 			Attempt = Attempt + 1
 			Box.TextEditable = false
-			Clear.Visible = false
+
+			SyncSide()
 			Show("", Theme.Muted, Theme.Muted)
 
 			local Current = Attempt
@@ -3383,8 +3448,11 @@ M.Create = function(Options)
 
 				Submit.Text = "Unlocked"
 				Badge.Text = "OPEN"
-				Show("Key accepted", Theme.Text, Theme.Text)
+				Badge.TextColor3 = Theme.Success
+
+				Show("Key accepted", Theme.Success, Theme.Success)
 				task.wait(0.7)
+
 				Accepted = true
 
 				return
@@ -3396,10 +3464,11 @@ M.Create = function(Options)
 
 			Submit.Text = "Unlock"
 			Box.TextEditable = true
-			Clear.Visible = Box.Text ~= ""
+			Busy = false
+
+			SyncSide()
 			Show(Reached and "Invalid key, try again" or "Couldn't verify the key, try again later", Theme.Danger, Theme.Danger)
 			Shake()
-			Busy = false
 		end
 
 		Connect(Submit.Activated, Try)
@@ -3407,24 +3476,34 @@ M.Create = function(Options)
 		Connect(Box.FocusLost, function(EnterPressed)
 			if (EnterPressed) then
 				Try()
-			elseif (not Busy) then
+			elseif (not Busy and not Accepted) then
 				Tween(FieldStroke, Motion.Fast, { Color = Theme.Border })
 			end
 		end)
 
 		Connect(Box.Focused, function()
-			if (not Busy) then
+			if (not Busy and not Accepted) then
 				Show("", Theme.Muted, Theme.Accent)
 			end
 		end)
 
-		Connect(Box:GetPropertyChangedSignal("Text"), function()
-			Clear.Visible = Box.Text ~= "" and not Busy
-		end)
+		Connect(Box:GetPropertyChangedSignal("Text"), SyncSide)
 
-		Connect(Clear.Activated, function()
-			if (not Busy) then
+		Connect(Side.Activated, function()
+			if (Busy or Accepted) then
+				return
+			end
+
+			if (Box.Text ~= "") then
 				Box.Text = ""
+
+				return
+			end
+
+			local Success, Clip = pcall(getclipboard)
+
+			if (Success and type(Clip) == "string") then
+				Box.Text = Trim(Clip)
 			end
 		end)
 
@@ -3454,6 +3533,18 @@ M.Create = function(Options)
 
 		Connect(Cancel.Activated, function()
 			Screen:Destroy()
+		end)
+
+		Connect(InputService.InputBegan, function(Input)
+			if (Input.KeyCode ~= Enum.KeyCode.Escape or Accepted or Busy) then
+				return
+			end
+
+			if (Box:IsFocused()) then
+				Box:ReleaseFocus()
+			elseif (Panel.Parent) then
+				Screen:Destroy()
+			end
 		end)
 
 		local Remembered = System.Remember and ReadFile(KeyPath) or nil
@@ -3710,6 +3801,188 @@ M.Create = function(Options)
 
 		task.delay(Life, Dismiss)
 	end
+
+	local DialogQueue = {}
+	local NextDialog = nil
+
+	NextDialog = function()
+		if (DialogCurrent or Closing or not Screen.Parent) then
+			return
+		end
+
+		local Job = table.remove(DialogQueue, 1)
+
+		if (not Job) then
+			return
+		end
+
+		local Props = Job.Props
+		local Local = Janitor.New()
+		local Specs = {}
+
+		if (type(Props.Buttons) == "table") then
+			for Index, Entry in ipairs(Props.Buttons) do
+				if (Index <= 3) then
+					table.insert(Specs, type(Entry) == "table" and Entry or { Text = tostring(Entry) })
+				end
+			end
+		end
+
+		if (#Specs == 0) then
+			Specs[1] = { Text = "OK" }
+		end
+
+		local Count = #Specs
+		local Tone = Props.Type == "Danger" and "Danger" or "Accent"
+		local Dismissable = Props.Dismissable ~= false
+		local Width = 300
+
+		ClosePopup()
+
+		local Overlay = Instance.new("TextButton", Screen)
+		Overlay.Name = "Dialog"
+		Overlay.Size = UDim2.fromScale(1, 1)
+		Overlay.BackgroundColor3 = Theme.Background
+		Overlay.BackgroundTransparency = 1
+		Overlay.BorderSizePixel = 0
+		Overlay.AutoButtonColor = false
+		Overlay.Text = ""
+		Overlay.ZIndex = 30
+
+		local Modal = Instance.new("CanvasGroup", Overlay)
+		Modal.Name = "Modal"
+		Modal.AnchorPoint = Vector2.new(0.5, 0.5)
+		Modal.Position = UDim2.fromScale(0.5, 0.5)
+		Modal.Size = UDim2.fromOffset(Width, 0)
+		Modal.AutomaticSize = Enum.AutomaticSize.Y
+		Modal.BackgroundColor3 = Theme.Surface
+		Modal.BorderSizePixel = 0
+		Modal.GroupTransparency = 1
+		Modal.Active = true
+
+		local ModalStroke = Stroke(Modal, Theme.Border)
+		ModalStroke.Transparency = 1
+
+		local ModalScale = Instance.new("UIScale", Modal)
+		ModalScale.Scale = 0.92
+
+		local Fit = math.min(1, (Screen.AbsoluteSize.X - 24) / Width)
+
+		local Bar = Rect(Modal, Theme[Tone], UDim2.new(1, 0, 0, 2))
+		Bar.ZIndex = 2
+
+		local Holder = Instance.new("Frame", Modal)
+		Holder.BackgroundTransparency = 1
+		Holder.BorderSizePixel = 0
+		Holder.Size = UDim2.new(1, 0, 0, 0)
+		Holder.AutomaticSize = Enum.AutomaticSize.Y
+
+		List(Holder, 10, 16)
+
+		local Heading = Text(Holder, tostring(Props.Title or Brand.Name), Fonts.Bold, 14, Theme.Text)
+		Heading.LayoutOrder = 1
+		Heading.Size = UDim2.new(1, 0, 0, 0)
+		Heading.AutomaticSize = Enum.AutomaticSize.Y
+		Heading.TextWrapped = true
+
+		if (Props.Text ~= nil and tostring(Props.Text) ~= "") then
+			local Body = Text(Holder, tostring(Props.Text), Fonts.Regular, 12, Theme.Muted)
+			Body.LayoutOrder = 2
+			Body.Size = UDim2.new(1, 0, 0, 0)
+			Body.AutomaticSize = Enum.AutomaticSize.Y
+			Body.TextWrapped = true
+		end
+
+		local Actions = Instance.new("Frame", Holder)
+		Actions.BackgroundTransparency = 1
+		Actions.BorderSizePixel = 0
+		Actions.LayoutOrder = 3
+		Actions.Size = UDim2.new(1, 0, 0, 30)
+
+		local Layout = Instance.new("UIListLayout", Actions)
+		Layout.FillDirection = Enum.FillDirection.Horizontal
+		Layout.SortOrder = Enum.SortOrder.LayoutOrder
+		Layout.Padding = UDim.new(0, 8)
+
+		local Done = false
+
+		local Close = function(Index)
+			if (Done) then
+				return
+			end
+
+			Done = true
+			DialogCurrent = nil
+
+			Local:Clean()
+
+			Tween(Overlay, Motion.Exit, { BackgroundTransparency = 1 })
+			Tween(ModalStroke, Motion.Exit, { Transparency = 1 })
+			Tween(ModalScale, Motion.Exit, { Scale = 0.92 })
+
+			Tween(Modal, Motion.Exit, { GroupTransparency = 1 }).Completed:Once(function()
+				Overlay:Destroy()
+				NextDialog()
+			end)
+
+			local Spec = Index and Specs[Index] or nil
+
+			if (Spec and Spec.Callback) then
+				Run(Spec.Callback)
+			end
+
+			if (Props.Callback) then
+				Run(Props.Callback, Index, Spec and tostring(Spec.Text) or nil)
+			end
+		end
+
+		for Index, Spec in ipairs(Specs) do
+			local Key = "Raised"
+
+			if (Spec.Type == "Danger" or Spec.Type == "Accent" or Spec.Type == "Raised") then
+				Key = Spec.Type
+			elseif (Count == 1 or Index == Count) then
+				Key = Tone
+			end
+
+			local Choice = Button(Actions, tostring(Spec.Text or "OK"), Theme[Key])
+			Choice.LayoutOrder = Index
+			Choice.Size = UDim2.new(1 / Count, -8 * (Count - 1) / Count, 1, 0)
+
+			Local:Connect(Choice.MouseEnter, function()
+				Tween(Choice, Motion.Fast, { BackgroundColor3 = Theme[Key]:Lerp(Color3.new(1, 1, 1), 0.1) })
+			end)
+
+			Local:Connect(Choice.MouseLeave, function()
+				Tween(Choice, Motion.Fast, { BackgroundColor3 = Theme[Key] })
+			end)
+
+			Local:Connect(Choice.Activated, function()
+				Close(Index)
+			end)
+		end
+
+		Local:Connect(Overlay.Activated, function()
+			if (Dismissable) then
+				Close(nil)
+			end
+		end)
+
+		Job.Close = Close
+		Job.Dismissable = Dismissable
+		DialogCurrent = Job
+
+		Tween(Overlay, Motion.Smooth, { BackgroundTransparency = 0.4 })
+		Tween(ModalStroke, Motion.Smooth, { Transparency = 0 })
+		Tween(ModalScale, Motion.Spring, { Scale = Fit })
+		Tween(Modal, Motion.Smooth, { GroupTransparency = 0 })
+	end
+
+	Connect(InputService.InputBegan, function(Input)
+		if (Input.KeyCode == Enum.KeyCode.Escape and DialogCurrent and DialogCurrent.Dismissable and DialogCurrent.Close) then
+			DialogCurrent.Close(nil)
+		end
+	end)
 
 	local SetVisible = function(Visible)
 		if (Closing or Confirming or not Ready) then
@@ -4221,6 +4494,101 @@ M.Create = function(Options)
 			return Bind("Dropdown", Props, Element, Cell)
 		end
 
+		Api.PlayerDropdown = function(Props)
+			local Settings = table.clone(Props)
+
+			if (Settings.Save == nil) then
+				Settings.Save = false
+			end
+
+			local Cell = Hook(Props.Callback)
+			local Element = Tab.AddDropdown(Props.Text, {}, Cell.Callback, Props.Multi)
+			local Links = {}
+
+			local Names = function(Leaving)
+				local List = {}
+
+				for _, Other in ipairs(PlayersService:GetPlayers()) do
+					if (Other ~= Leaving and (Props.IncludeLocal == true or Other ~= Player)) then
+						table.insert(List, Other.Name)
+					end
+				end
+
+				table.sort(List, function(A, B)
+					return string.lower(A) < string.lower(B)
+				end)
+
+				return List
+			end
+
+			local Refresh = function(Leaving)
+				local Before = Element.Get()
+
+				Element.SetOptions(Names(Leaving))
+
+				local After = Element.Get()
+
+				if (Props.Multi) then
+					if (#After ~= #Before) then
+						Element.Set(After)
+					end
+				elseif (Before ~= After) then
+					Element.Set(After)
+				end
+			end
+
+			Element.SetOptions(Names())
+
+			table.insert(Links, Connect(PlayersService.PlayerAdded, function()
+				Refresh()
+			end))
+
+			table.insert(Links, Connect(PlayersService.PlayerRemoving, function(Leaving)
+				Refresh(Leaving)
+			end))
+
+			Element.GetPlayers = function()
+				local Result = {}
+				local Chosen = Element.Get()
+
+				if (type(Chosen) == "string") then
+					Chosen = { Chosen }
+				end
+
+				for _, Name in ipairs(Chosen or {}) do
+					local Found = PlayersService:FindFirstChild(Name)
+
+					if (Found and Found:IsA("Player")) then
+						table.insert(Result, Found)
+					end
+				end
+
+				return Result
+			end
+
+			Element.GetPlayer = function()
+				return Element.GetPlayers()[1]
+			end
+
+			Element.Refresh = function()
+				Refresh()
+			end
+
+			local Destroy = Element.Destroy
+
+			Element.Destroy = function()
+				for _, Link in ipairs(Links) do
+					Link:Disconnect()
+				end
+
+				Destroy()
+			end
+
+			Element.Set(Props.Default, true)
+
+			return Bind("Dropdown", Settings, Element, Cell)
+		end
+
 		Api.Textbox = function(Props)
 			local Cell = Hook(Props.Callback)
 			local Element = Tab.AddTextbox(Props.Text, Props.Placeholder or "", Cell.Callback, Props.Multiline, Props.Numeric)
@@ -4252,7 +4620,7 @@ M.Create = function(Options)
 			return Bind("ColorPicker", Props, Tab.AddColorPicker(Props.Text, Props.Default, Cell.Callback), Cell)
 		end
 
-		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
+		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
 			local Original = Api[Kind]
 
 			Api[Kind] = function(Props)
@@ -4323,6 +4691,31 @@ M.Create = function(Options)
 		end
 	end
 
+	Interface.Dialog = function(Props)
+		if (Closing) then
+			return nil
+		end
+
+		local Job = { Props = type(Props) == "table" and Props or { Text = tostring(Props) } }
+
+		table.insert(DialogQueue, Job)
+		NextDialog()
+
+		return {
+			Close = function(Index)
+				if (Job.Close) then
+					Job.Close(Index)
+				else
+					local At = table.find(DialogQueue, Job)
+
+					if (At) then
+						table.remove(DialogQueue, At)
+					end
+				end
+			end,
+		}
+	end
+
 	Interface.OnChanged = function(Callback)
 		if (type(Callback) ~= "function") then
 			return function() end
@@ -4345,7 +4738,7 @@ M.Create = function(Options)
 
 	local MainTab = nil
 
-	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
+	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
 		Interface[Kind] = function(Props)
 			if (not MainTab) then
 				MainTab = Interface.Tab({ Name = "Main" })
