@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.23.1"
+M.Version = "0.24.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -91,6 +91,7 @@ local Presets = {
 }
 
 local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
+
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
 local Fonts = {
@@ -869,7 +870,11 @@ M.Create = function(Options)
 			table.insert(Pending, Load)
 		end
 
-		return Element
+		return Element, Id
+	end
+
+	local Untrack = function(Id)
+		Entries[Id] = nil
 	end
 
 	local SaveConfig = function()
@@ -904,16 +909,105 @@ M.Create = function(Options)
 
 	Animate = Options.Animations ~= false
 
-	local SafeIcon = function(Value)
-		if (not Secure) then
-			return Value
+	local IconProvider = nil
+	local IconLoaded = false
+	local IconCache = {}
+	local IconUrl = "https://github.com/latte-soft/lucide-roblox/releases/download/0.1.3/lucide-roblox.luau"
+
+	local LoadIcons = function()
+		if (IconLoaded) then
+			return IconProvider
 		end
 
-		if (type(Value) == "string" and string.sub(Value, 1, 11) == "rbxasset://") then
-			return Value
+		IconLoaded = true
+
+		local Source = Options.IconLibrary
+
+		if (type(Source) == "table" and type(Source.GetAsset) == "function") then
+			IconProvider = Source
+
+			return IconProvider
 		end
 
-		return nil
+		local Success, Result = pcall(function()
+			return loadstring(game:HttpGet(type(Source) == "string" and Source or IconUrl))()
+		end)
+
+		if (Success and type(Result) == "table" and type(Result.GetAsset) == "function") then
+			IconProvider = Result
+		elseif (not Quiet) then
+			warn("[" .. Brand.Name .. "] Lucide icons unavailable: " .. tostring(Success and "invalid module" or Result))
+		end
+
+		return IconProvider
+	end
+
+	local ResolveIcon = function(Value)
+		if (type(Value) == "number") then
+			if (Secure or Value <= 0) then
+				return nil
+			end
+
+			return { Image = "rbxassetid://" .. tostring(math.floor(Value)) }
+		end
+
+		if (type(Value) ~= "string" or Value == "") then
+			return nil
+		end
+
+		if (string.sub(Value, 1, 11) == "rbxasset://") then
+			return { Image = Value }
+		end
+
+		if (Secure) then
+			return nil
+		end
+
+		if (string.match(Value, "^%d+$")) then
+			return { Image = "rbxassetid://" .. Value }
+		end
+
+		if (string.sub(Value, 1, 3) == "rbx") then
+			return { Image = Value }
+		end
+
+		local Name = string.gsub(string.lower(string.match(Value, "^%s*(.-)%s*$")), "[%s_]+", "-")
+		local Cached = IconCache[Name]
+
+		if (Cached ~= nil) then
+			return Cached or nil
+		end
+
+		local Resolved = nil
+		local Provider = LoadIcons()
+
+		if (Provider) then
+			local Success, Asset = pcall(Provider.GetAsset, Name, 48)
+
+			if (Success and type(Asset) == "table" and Asset.Url) then
+				Resolved = { Image = Asset.Url, Size = Asset.ImageRectSize, Offset = Asset.ImageRectOffset }
+			end
+		end
+
+		IconCache[Name] = Resolved or false
+
+		return Resolved
+	end
+
+	local ApplyIcon = function(Image, Resolved)
+		if (not Resolved) then
+			Image.Image = ""
+			Image.Visible = false
+
+			return false
+		end
+
+		Image.Image = Resolved.Image
+		Image.ImageRectSize = Resolved.Size or Vector2.new(0, 0)
+		Image.ImageRectOffset = Resolved.Offset or Vector2.new(0, 0)
+		Image.Visible = true
+
+		return true
 	end
 
 	local Run = function(Callback, ...)
@@ -983,7 +1077,7 @@ M.Create = function(Options)
 		Label.Size = UDim2.new(1, -150, 0, 36)
 		Label.TextTruncate = Enum.TextTruncate.AtEnd
 
-		return Frame
+		return Frame, Label
 	end
 
 	local ActiveSlider = nil
@@ -1003,7 +1097,7 @@ M.Create = function(Options)
 			Name = BaseName .. " " .. tostring(Suffix)
 		end
 		TabNames[Name] = true
-		Icon = SafeIcon(Icon)
+		local Resolved = ResolveIcon(Icon)
 
 		local Page = Instance.new("ScrollingFrame", Pages)
 		Page.Size = UDim2.fromScale(1, 1)
@@ -1029,7 +1123,7 @@ M.Create = function(Options)
 			for _, Item in ipairs(Registry) do
 				Item.Hit = false
 
-				if (Searching and Item.Kind ~= "Divider") then
+				if (Searching and Item.Kind ~= "Divider" and not Item.Hidden) then
 					Item.Hit = string.find(string.lower(Item.Text), Query, 1, true) ~= nil
 				end
 
@@ -1055,6 +1149,7 @@ M.Create = function(Options)
 					Visible = false
 				end
 
+				Visible = Visible and not Item.Hidden
 				Item.Object.Visible = Visible
 
 				for _, Extra in ipairs(Item.Extras) do
@@ -1077,12 +1172,67 @@ M.Create = function(Options)
 				Hit = false,
 				ChildHit = false,
 				Extras = {},
+				Cleanups = {},
 			}
 
 			table.insert(Registry, Item)
 			RefreshPage()
 
 			return Item
+		end
+
+		local Extend = function(Element, Item, Label, Cleanup)
+			Element = Element or {}
+
+			if (Cleanup) then
+				table.insert(Item.Cleanups, Cleanup)
+			end
+
+			Element.SetVisible = function(State)
+				Item.Hidden = State == false
+
+				RefreshPage()
+			end
+
+			Element.Destroy = function()
+				if (Item.Dead) then
+					return
+				end
+
+				Item.Dead = true
+
+				local Index = table.find(Registry, Item)
+
+				if (Index) then
+					table.remove(Registry, Index)
+				end
+
+				for _, Clean in ipairs(Item.Cleanups) do
+					pcall(Clean)
+				end
+
+				for _, Extra in ipairs(Item.Extras) do
+					Extra:Destroy()
+				end
+
+				Item.Object:Destroy()
+
+				RefreshPage()
+			end
+
+			if (Label) then
+				Element.SetText = function(NewText)
+					NewText = tostring(NewText)
+					Label.Text = NewText
+					Item.Text = NewText
+
+					if (SearchQuery ~= "") then
+						RefreshPage()
+					end
+				end
+			end
+
+			return Element
 		end
 
 		local TabButton = Button(Sidebar, "", Theme.Raised)
@@ -1095,19 +1245,22 @@ M.Create = function(Options)
 		Indicator.AnchorPoint = Vector2.new(0, 0.5)
 		Indicator.Visible = false
 		local Caption = Text(TabButton, Name, Fonts.Medium, 12, Theme.Muted)
-		Caption.Position = UDim2.fromOffset(Icon and 30 or 10, 0)
-		Caption.Size = UDim2.new(1, Icon and -34 or -14, 1, 0)
+		Caption.Position = UDim2.fromOffset(Resolved and 30 or 10, 0)
+		Caption.Size = UDim2.new(1, Resolved and -34 or -14, 1, 0)
 		Caption.TextTruncate = Enum.TextTruncate.AtEnd
 
 		local Image = Instance.new("ImageLabel", TabButton)
 		Image.Position = UDim2.new(0, 9, 0.5, -7)
 		Image.Size = UDim2.fromOffset(14, 14)
 		Image.BackgroundTransparency = 1
-		Image.Image = Icon or ""
+		Image.Image = ""
 		Image.ImageColor3 = Theme.Muted
-		Image.Visible = Icon ~= nil
+		Image.Visible = false
+
+		ApplyIcon(Image, Resolved)
 
 		local Loading = false
+		local Dead = false
 		local Bars = {}
 		local Pulse = nil
 
@@ -1139,6 +1292,10 @@ M.Create = function(Options)
 		local Tab = {}
 
 		Tab.SetLoading = function(State, Message)
+			if (Dead) then
+				return
+			end
+
 			State = State == true
 
 			if (State) then
@@ -1175,6 +1332,10 @@ M.Create = function(Options)
 		end
 
 		Tab.Select = function()
+			if (Dead) then
+				return
+			end
+
 			ClosePopup()
 
 			if (Current and Current.Page == Page) then
@@ -1217,7 +1378,8 @@ M.Create = function(Options)
 
 			Style(Label, "", Fonts.Bold, 11, Theme.Muted)
 
-			local Base = string.upper(tostring(Value))
+			local Raw = tostring(Value)
+			local Base = string.upper(Raw)
 			local Item = Register(Label, Value, "Section")
 
 			if (Collapsible) then
@@ -1244,25 +1406,33 @@ M.Create = function(Options)
 				end)
 			end
 
-			return {
-				Set = function(NewValue)
-					Base = tostring(NewValue)
-					Item.Text = Base
+			local Element = {}
+
+			Element.Set = function(NewValue)
+				Raw = tostring(NewValue)
+				Base = string.upper(Raw)
+				Item.Text = Raw
+
+				Paint()
+				RefreshPage()
+			end
+
+			Element.SetText = Element.Set
+
+			Element.Get = function()
+				return Raw
+			end
+
+			Element.SetOpen = function(NewOpen)
+				if (Collapsible) then
+					Item.Open = NewOpen == true
 
 					Paint()
-				end,
-				Get = function()
-					return Base
-				end,
-				SetOpen = function(NewOpen)
-					if (Collapsible) then
-						Item.Open = NewOpen == true
+					RefreshPage()
+				end
+			end
 
-						Paint()
-						RefreshPage()
-					end
-				end,
-			}
+			return Extend(Element, Item, nil)
 		end
 
 		Tab.AddDivider = function()
@@ -1270,82 +1440,164 @@ M.Create = function(Options)
 			Rule.LayoutOrder = NextOrder()
 			Rule.BackgroundTransparency = 0.4
 
-			Register(Rule, "", "Divider")
+			local Item = Register(Rule, "", "Divider")
+
+			return Extend({}, Item, nil)
 		end
 
-		Tab.AddText = function(Value)
+		Tab.AddText = function(Value, Icon)
+			local Resolved = ResolveIcon(Icon)
 			local Label = Text(Page, Value, Fonts.Regular, 12, Theme.Muted)
 			Label.LayoutOrder = NextOrder()
 			Label.Size = UDim2.new(1, 0, 0, 0)
 			Label.AutomaticSize = Enum.AutomaticSize.Y
 			Label.TextWrapped = true
 
-			Register(Label, Value, "Text")
+			local Object = Label
 
-			return {
-				Set = function(NewValue)
-					Label.Text = tostring(NewValue)
-				end,
-				Get = function()
-					return Label.Text
-				end,
-				SetColor = function(Color)
-					if typeof(Color) == "Color3" then
-						Label.TextColor3 = Color
-					elseif type(Color) == "string" then
-						local Map = {
-							Success = Theme.Success,
-							Error = Theme.Error,
-							Danger = Theme.Danger,
-							Muted = Theme.Muted,
-							Text = Theme.Text,
-							Accent = Theme.Accent,
-						}
-						if Map[Color] then
-							Label.TextColor3 = Map[Color]
-						end
+			if (Resolved) then
+				Object = Instance.new("Frame", Page)
+				Object.BackgroundTransparency = 1
+				Object.BorderSizePixel = 0
+				Object.LayoutOrder = Label.LayoutOrder
+				Object.Size = UDim2.new(1, 0, 0, 0)
+				Object.AutomaticSize = Enum.AutomaticSize.Y
+
+				Label.Parent = Object
+				Label.Position = UDim2.fromOffset(20, 0)
+				Label.Size = UDim2.new(1, -20, 0, 0)
+
+				local Image = Instance.new("ImageLabel", Object)
+				Image.BackgroundTransparency = 1
+				Image.Position = UDim2.fromOffset(0, 1)
+				Image.Size = UDim2.fromOffset(14, 14)
+				Image.ImageColor3 = Theme.Muted
+
+				ApplyIcon(Image, Resolved)
+			end
+
+			local Item = Register(Object, Value, "Text")
+			local Element = Extend({}, Item, Label)
+
+			Element.Set = Element.SetText
+
+			Element.Get = function()
+				return Label.Text
+			end
+
+			Element.SetColor = function(Color)
+				if (typeof(Color) == "Color3") then
+					Label.TextColor3 = Color
+				elseif (type(Color) == "string") then
+					local Map = {
+						Success = Theme.Success,
+						Error = Theme.Error,
+						Danger = Theme.Danger,
+						Muted = Theme.Muted,
+						Text = Theme.Text,
+						Accent = Theme.Accent,
+					}
+
+					if (Map[Color]) then
+						Label.TextColor3 = Map[Color]
 					end
-				end,
-			}
+				end
+			end
+
+			return Element
 		end
 
-		Tab.AddParagraph = function(Title, Content)
+		Tab.AddParagraph = function(Title, Content, Icon)
+			local Resolved = ResolveIcon(Icon)
+			local Offset = Resolved and 22 or 0
 			local Frame = Card(Page, 0)
 			Frame.AutomaticSize = Enum.AutomaticSize.Y
-			Register(Frame, Title or Content or "", "Row")
+
+			local Item = Register(Frame, tostring(Title or "") .. " " .. tostring(Content or ""), "Row")
+
+			local Image = Instance.new("ImageLabel", Frame)
+			Image.Name = "Icon"
+			Image.BackgroundTransparency = 1
+			Image.Position = UDim2.fromOffset(10, 9)
+			Image.Size = UDim2.fromOffset(14, 14)
+			Image.ImageColor3 = Theme.Muted
+
+			ApplyIcon(Image, Resolved)
 
 			local Heading = Text(Frame, Title or "", Fonts.Medium, 13, Theme.Text)
-			Heading.Position = UDim2.fromOffset(10, 8)
-			Heading.Size = UDim2.new(1, -20, 0, 18)
 			Heading.TextTruncate = Enum.TextTruncate.AtEnd
 
 			local Body = Text(Frame, Content or "", Fonts.Regular, 12, Theme.Muted)
-			Body.Position = UDim2.fromOffset(10, 28)
-			Body.Size = UDim2.new(1, -20, 0, 0)
 			Body.AutomaticSize = Enum.AutomaticSize.Y
 			Body.TextWrapped = true
 
 			local Pad = Instance.new("UIPadding", Frame)
 			Pad.PaddingBottom = UDim.new(0, 10)
 
-			return {
-				Set = function(NewTitle, NewContent)
-					if NewTitle ~= nil then
-						Heading.Text = tostring(NewTitle)
-					end
-					if NewContent ~= nil then
-						Body.Text = tostring(NewContent)
-					end
-				end,
-				Get = function()
-					return Heading.Text, Body.Text
-				end,
-				SetColor = function(Color)
-					if typeof(Color) == "Color3" then
-						Body.TextColor3 = Color
-					end
-				end,
-			}
+			local Layout = function()
+				local HasTitle = Heading.Text ~= ""
+
+				Heading.Visible = HasTitle
+				Heading.Position = UDim2.fromOffset(10 + Offset, 8)
+				Heading.Size = UDim2.new(1, -20 - Offset, 0, 18)
+
+				Body.Position = UDim2.fromOffset(10 + Offset, HasTitle and 28 or 8)
+				Body.Size = UDim2.new(1, -20 - Offset, 0, 0)
+
+				Item.Text = Heading.Text .. " " .. Body.Text
+
+				if (SearchQuery ~= "") then
+					RefreshPage()
+				end
+			end
+
+			Layout()
+
+			local Element = {}
+
+			Element.Set = function(NewTitle, NewContent)
+				if (NewTitle ~= nil) then
+					Heading.Text = tostring(NewTitle)
+				end
+
+				if (NewContent ~= nil) then
+					Body.Text = tostring(NewContent)
+				end
+
+				Layout()
+			end
+
+			Element.SetTitle = function(NewTitle)
+				Heading.Text = tostring(NewTitle)
+
+				Layout()
+			end
+
+			Element.SetText = function(NewContent)
+				Body.Text = tostring(NewContent)
+
+				Layout()
+			end
+
+			Element.SetIcon = function(NewIcon)
+				Resolved = ResolveIcon(NewIcon)
+				Offset = Resolved and 22 or 0
+
+				ApplyIcon(Image, Resolved)
+				Layout()
+			end
+
+			Element.Get = function()
+				return Heading.Text, Body.Text
+			end
+
+			Element.SetColor = function(Color)
+				if (typeof(Color) == "Color3") then
+					Body.TextColor3 = Color
+				end
+			end
+
+			return Extend(Element, Item, nil)
 		end
 
 		Tab.AddButton = function(Value, Callback, Description)
@@ -1359,7 +1611,7 @@ M.Create = function(Options)
 				Run(Callback)
 			end)
 
-			Register(Object, Value, "Button")
+			local Item = Register(Object, Value, "Button")
 
 			if (Description) then
 				local Heading = Text(Object, Value, Fonts.Medium, 12, Theme.Text)
@@ -1373,15 +1625,23 @@ M.Create = function(Options)
 				Detail.TextTransparency = 0.35
 				Detail.TextTruncate = Enum.TextTruncate.AtEnd
 
-				return Property(Heading, "Text")
+				local Element = Extend(Property(Heading, "Text"), Item, Heading)
+
+				Element.Set = Element.SetText
+
+				return Element
 			end
 
-			return Property(Object, "Text")
+			local Element = Extend(Property(Object, "Text"), Item, Object)
+
+			Element.Set = Element.SetText
+
+			return Element
 		end
 
 		Tab.AddToggle = function(Value, Default, Callback)
-			local Frame = Row(Page, Value)
-			Register(Frame, Value, "Row")
+			local Frame, Label = Row(Page, Value)
+			local Item = Register(Frame, Value, "Row")
 			local State = Default == true
 
 			local Track = Button(Frame, "", Theme.Raised)
@@ -1414,17 +1674,19 @@ M.Create = function(Options)
 				return State
 			end
 
-			return { Set = Set, Get = Get }
+			return Extend({ Set = Set, Get = Get }, Item, Label)
 		end
 
 		Tab.AddSlider = function(Value, Min, Max, Default, Step, Callback, Owner, Suffix)
 			local Frame = Card(Page, 42)
 
+			local Item = nil
+
 			if (Owner) then
 				table.insert(Owner.Extras, Frame)
 				RefreshPage()
 			else
-				Register(Frame, Value, "Row")
+				Item = Register(Frame, Value, "Row")
 			end
 			local Range = Max > Min and Max - Min or 1
 			Step = (type(Step) == "number" and Step > 0) and Step or 1
@@ -1471,7 +1733,7 @@ M.Create = function(Options)
 				Knob.Position = UDim2.fromScale(Visual, 0.5)
 			end
 
-			Connect(RunService.Heartbeat, function(Delta)
+			local Beat = Connect(RunService.Heartbeat, function(Delta)
 				if (Visual == Target) then
 					return
 				end
@@ -1484,6 +1746,14 @@ M.Create = function(Options)
 
 				Paint()
 			end)
+
+			local Cleanup = function()
+				Beat:Disconnect()
+			end
+
+			if (Owner) then
+				table.insert(Owner.Cleanups, Cleanup)
+			end
 
 			local Set = function(NewAmount, Silent)
 				NewAmount = Min + math.round((NewAmount - Min) / Step) * Step
@@ -1524,7 +1794,7 @@ M.Create = function(Options)
 			end)
 
 			Connect(Number.FocusLost, function()
-				local Typed = tonumber(Number.Text)
+				local Typed = tonumber(string.match(Number.Text, "^%s*(%-?%d*%.?%d+)"))
 
 				if (Typed and Typed == Typed) then
 					Set(Typed)
@@ -1539,11 +1809,17 @@ M.Create = function(Options)
 				return Amount
 			end
 
-			return { Set = Set, Get = Get }
+			local Element = { Set = Set, Get = Get }
+
+			if (Item) then
+				Extend(Element, Item, Label, Cleanup)
+			end
+
+			return Element
 		end
 
 		Tab.AddDropdown = function(Value, Options, Callback, Multi)
-			local Frame = Row(Page, Value)
+			local Frame, Label = Row(Page, Value)
 			local Open = false
 			local Selected = nil
 			local Chosen = {}
@@ -1553,7 +1829,7 @@ M.Create = function(Options)
 			local SearchHeight = 0
 			Options = table.clone(Options)
 
-			Register(Frame, Value, "Row")
+			local Handle = Register(Frame, Value, "Row")
 
 			local Header = Button(Frame, "Select", Theme.Raised)
 			Header.Position = UDim2.new(1, -136, 0, 7)
@@ -1865,7 +2141,19 @@ M.Create = function(Options)
 				end
 			end
 
-			return {
+			local GetOptions = function()
+				return table.clone(Options)
+			end
+
+			local Cleanup = function()
+				if (ActivePopup == Close) then
+					ActivePopup = nil
+				end
+
+				ItemCleaner:Clean()
+			end
+
+			return Extend({
 				Set = Set,
 				Get = Get,
 				SetOptions = SetOptions,
@@ -1873,7 +2161,8 @@ M.Create = function(Options)
 				Add = Add,
 				Remove = Remove,
 				Refresh = SetOptions,
-			}
+				GetOptions = GetOptions,
+			}, Handle, Label, Cleanup)
 		end
 
 		Tab.AddTextbox = function(Value, Placeholder, Callback, Multiline, Numeric)
@@ -1882,7 +2171,7 @@ M.Create = function(Options)
 
 			local FrameHeight = Multiline and 72 or 36
 			local Frame = Card(Page, FrameHeight)
-			Register(Frame, Value, "Row")
+			local Item = Register(Frame, Value, "Row")
 
 			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
 			Label.Position = UDim2.fromOffset(10, 4)
@@ -1961,20 +2250,36 @@ M.Create = function(Options)
 				return Box.Text
 			end
 
-			return { Set = Set, Get = Get }
+			return Extend({ Set = Set, Get = Get }, Item, Label)
 		end
 
-		Tab.AddKeybind = function(Value, Default, Callback, Mode)
-			local Frame = Row(Page, Value)
-			Register(Frame, Value, "Row")
+		Tab.AddKeybind = function(Value, Default, Callback, Mode, OnChanged)
+			local Frame, Label = Row(Page, Value)
+			local Item = Register(Frame, Value, "Row")
 			local Key = Default
 			local Listening = false
+			local Dead = false
 			Mode = (Mode == "Hold" or Mode == "Always" or Mode == "Toggle") and Mode or "Toggle"
 			local Active = false
 
 			local KeyButton = Button(Frame, Key and Key.Name or "None", Theme.Raised)
 			KeyButton.Position = UDim2.new(1, -96, 0, 7)
 			KeyButton.Size = UDim2.fromOffset(90, 22)
+
+			local Assign = function(NewKey, Silent)
+				local Changed = Key ~= NewKey
+
+				Key = NewKey
+				KeyButton.Text = Key and Key.Name or "None"
+
+				if (Changed) then
+					Active = false
+
+					if (not Silent) then
+						Run(OnChanged, Key)
+					end
+				end
+			end
 
 			Connect(KeyButton.Activated, function()
 				Listening = true
@@ -1983,12 +2288,15 @@ M.Create = function(Options)
 
 			Connect(KeyButton.MouseButton2Click, function()
 				Listening = false
-				Key = nil
-				Active = false
-				KeyButton.Text = "None"
+
+				Assign(nil)
 			end)
 
-			table.insert(Keybinds, function(Input, Processed)
+			local Handler = function(Input, Processed)
+				if (Dead) then
+					return
+				end
+
 				if (Listening) then
 					if (Processed or InputService:GetFocusedTextBox()) then
 						return
@@ -1997,10 +2305,11 @@ M.Create = function(Options)
 					Listening = false
 
 					if (Input.KeyCode ~= Enum.KeyCode.Escape) then
-						Key = Input.KeyCode
+						Assign(Input.KeyCode)
+					else
+						Assign(Key)
 					end
 
-					KeyButton.Text = Key and Key.Name or "None"
 					return
 				end
 
@@ -2017,20 +2326,36 @@ M.Create = function(Options)
 				elseif (Mode == "Always") then
 					Run(Callback, true, Key)
 				end
-			end)
+			end
 
-			Connect(InputService.InputEnded, function(Input)
-				if Mode == "Hold" and Key and Input.KeyCode == Key and Active then
+			table.insert(Keybinds, Handler)
+
+			local Release = Connect(InputService.InputEnded, function(Input)
+				if (not Dead and Mode == "Hold" and Key and Input.KeyCode == Key and Active) then
 					Active = false
 					Run(Callback, false, Key)
 				end
 			end)
 
-			local Set = function(NewKey)
+			local Cleanup = function()
+				Dead = true
+
+				Release:Disconnect()
+
+				task.defer(function()
+					local Index = table.find(Keybinds, Handler)
+
+					if (Index) then
+						table.remove(Keybinds, Index)
+					end
+				end)
+			end
+
+			local Set = function(NewKey, Silent)
 				Listening = false
-				Key = NewKey
 				Active = false
-				KeyButton.Text = Key and Key.Name or "None"
+
+				Assign(NewKey, Silent)
 			end
 
 			local Get = function()
@@ -2038,18 +2363,25 @@ M.Create = function(Options)
 			end
 
 			local SetMode = function(NewMode)
-				if NewMode == "Hold" or NewMode == "Always" or NewMode == "Toggle" then
+				if (NewMode == "Hold" or NewMode == "Always" or NewMode == "Toggle") then
 					Mode = NewMode
 					Active = false
 				end
 			end
 
-			return { Set = Set, Get = Get, SetMode = SetMode, GetMode = function() return Mode end }
+			return Extend({
+				Set = Set,
+				Get = Get,
+				SetMode = SetMode,
+				GetMode = function()
+					return Mode
+				end,
+			}, Item, Label, Cleanup)
 		end
 
 		Tab.AddProgress = function(Value, Default)
 			local Frame = Card(Page, 40)
-			Register(Frame, Value, "Row")
+			local Item = Register(Frame, Value, "Row")
 			local Amount = 0
 
 			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
@@ -2077,11 +2409,11 @@ M.Create = function(Options)
 
 			Set(Default or 0)
 
-			return { Set = Set, Get = Get }
+			return Extend({ Set = Set, Get = Get }, Item, Label)
 		end
 
 		Tab.AddColorPicker = function(Value, Default, Callback)
-			local Frame = Row(Page, Value)
+			local Frame, Label = Row(Page, Value)
 			local Owner = Register(Frame, Value, "Row")
 			local Current = typeof(Default) == "Color3" and Default or Color3.new(1, 1, 1)
 			local Sliders = {}
@@ -2154,14 +2486,14 @@ M.Create = function(Options)
 
 			Apply(Current)
 
-			return { Set = Set, Get = Get }
+			return Extend({ Set = Set, Get = Get }, Owner, Label)
 		end
 
 		Tab.AddConfirmButton = function(Value, Callback)
 			local Object = Button(Page, Value, Theme.Raised)
 			Object.LayoutOrder = NextOrder()
 			Object.Size = UDim2.new(1, 0, 0, 30)
-			Register(Object, Value, "Button")
+			local Item = Register(Object, Value, "Button")
 
 			local Armed = false
 			local Token = 0
@@ -2197,7 +2529,135 @@ M.Create = function(Options)
 				end)
 			end)
 
-			return Property(Object, "Text")
+			local Element = Extend({
+				Get = function()
+					return Value
+				end,
+			}, Item, nil)
+
+			Element.SetText = function(NewValue)
+				Value = tostring(NewValue)
+				Item.Text = Value
+
+				if (not Armed) then
+					Object.Text = Value
+				end
+			end
+
+			Element.Set = Element.SetText
+
+			return Element
+		end
+
+		local Entry = nil
+
+		Tab.SetText = function(Value)
+			Value = tostring(Value or "Tab")
+
+			if (Value == Name) then
+				return
+			end
+
+			local Candidate = Value
+			local Count = 1
+
+			while (TabNames[Candidate]) do
+				Count = Count + 1
+				Candidate = Value .. " " .. tostring(Count)
+			end
+
+			TabNames[Name] = nil
+			Name = Candidate
+			TabNames[Name] = true
+			Caption.Text = Name
+		end
+
+		Tab.SetIcon = function(Value)
+			Resolved = ResolveIcon(Value)
+
+			ApplyIcon(Image, Resolved)
+
+			Caption.Position = UDim2.fromOffset(Resolved and 30 or 10, 0)
+			Caption.Size = UDim2.new(1, Resolved and -34 or -14, 1, 0)
+		end
+
+		Tab.SetVisible = function(State)
+			if (Dead or not Entry) then
+				return
+			end
+
+			Entry.Hidden = State == false
+			TabButton.Visible = not Entry.Hidden and RefreshPage()
+
+			if (Entry.Hidden and Current and Current.Page == Page) then
+				for _, Other in ipairs(Tabs) do
+					if (Other ~= Entry and not Other.Hidden) then
+						Other.Select()
+
+						break
+					end
+				end
+			end
+		end
+
+		Tab.Destroy = function()
+			if (Dead) then
+				return
+			end
+
+			Dead = true
+
+			ClosePopup()
+
+			if (ActiveSlider and ActiveSlider.Page == Page) then
+				ActiveSlider = nil
+			end
+
+			local Items = table.clone(Registry)
+
+			table.clear(Registry)
+
+			for _, Item in ipairs(Items) do
+				Item.Dead = true
+
+				for _, Clean in ipairs(Item.Cleanups) do
+					pcall(Clean)
+				end
+			end
+
+			if (Pulse) then
+				Pulse:Disconnect()
+
+				Pulse = nil
+			end
+
+			TabNames[Name] = nil
+
+			local Index = table.find(Tabs, Entry)
+
+			if (Index) then
+				table.remove(Tabs, Index)
+			end
+
+			local WasCurrent = Current ~= nil and Current.Page == Page
+
+			if (WasCurrent) then
+				Current = nil
+			end
+
+			Page:Destroy()
+			Loader:Destroy()
+			TabButton:Destroy()
+
+			if (WasCurrent) then
+				for _, Other in ipairs(Tabs) do
+					if (not Other.Hidden) then
+						Other.Select()
+
+						break
+					end
+				end
+			end
 		end
 
 		Tab.Button = TabButton
@@ -2210,7 +2670,9 @@ M.Create = function(Options)
 
 		Connect(TabButton.Activated, Tab.Select)
 
-		table.insert(Tabs, { Select = Tab.Select, Button = TabButton, Refresh = RefreshPage })
+		Entry = { Select = Tab.Select, Button = TabButton, Refresh = RefreshPage, Hidden = false }
+
+		table.insert(Tabs, Entry)
 
 		return Tab
 	end
@@ -3098,7 +3560,7 @@ M.Create = function(Options)
 
 	local ActiveToasts = {}
 
-	local Notify = function(Title, Message, Duration, Type, Actions)
+	local Notify = function(Title, Message, Duration, Type, Actions, Icon)
 		if (Closing) then
 			return
 		end
@@ -3126,6 +3588,21 @@ M.Create = function(Options)
 		Heading.Position = UDim2.fromOffset(12, 8)
 		Heading.Size = UDim2.new(1, -20, 0, 18)
 		Heading.TextTruncate = Enum.TextTruncate.AtEnd
+
+		local Resolved = ResolveIcon(Icon)
+
+		if (Resolved) then
+			local Image = Instance.new("ImageLabel", Toast)
+			Image.BackgroundTransparency = 1
+			Image.Position = UDim2.fromOffset(12, 10)
+			Image.Size = UDim2.fromOffset(14, 14)
+			Image.ImageColor3 = Colors[Type] or Theme.Accent
+
+			ApplyIcon(Image, Resolved)
+
+			Heading.Position = UDim2.fromOffset(32, 8)
+			Heading.Size = UDim2.new(1, -40, 0, 18)
+		end
 
 		local Body = Text(Toast, Message, Fonts.Regular, 12, Theme.Muted)
 
@@ -3254,7 +3731,7 @@ M.Create = function(Options)
 		local CurrentFound = false
 
 		for _, Entry in ipairs(Tabs) do
-			local Found = Entry.Refresh()
+			local Found = Entry.Refresh() and not Entry.Hidden
 
 			Entry.Button.Visible = Found
 
@@ -3471,20 +3948,37 @@ M.Create = function(Options)
 		SetState(false, false)
 	end)
 
+	local FlagElements = {}
+	local Listeners = {}
 	local Flags = {}
+
+	local FindFlag = function(Id)
+		local Element = FlagElements[Id]
+
+		if (not Element) then
+			local Entry = Entries[Id]
+
+			Element = Entry and Entry.Element or nil
+		end
+
+		return Element
+	end
 
 	setmetatable(Flags, {
 		__index = function(_, Id)
-			local Entry = Entries[Id]
-			if Entry and Entry.Element and Entry.Element.Get then
-				return Entry.Element.Get()
+			local Element = FindFlag(Id)
+
+			if (Element and Element.Get) then
+				return Element.Get()
 			end
+
 			return nil
 		end,
 		__newindex = function(_, Id, Value)
-			local Entry = Entries[Id]
-			if Entry and Entry.Element and Entry.Element.Set then
-				Entry.Element.Set(Value)
+			local Element = FindFlag(Id)
+
+			if (Element and Element.Set) then
+				Element.Set(Value)
 			end
 		end,
 	})
@@ -3564,19 +4058,109 @@ M.Create = function(Options)
 			end)
 		end
 
+		if (Props.Tooltip ~= nil and Element.Destroy) then
+			local Destroy = Element.Destroy
+
+			Element.Destroy = function()
+				HideTip()
+				Destroy()
+			end
+		end
+
 		return Element
 	end
 
+	local Emit = function(Flag, Element, Value)
+		for _, Listener in ipairs(table.clone(Listeners)) do
+			local Success, Error = pcall(Listener, Flag, Value, Element)
+
+			if (not Success and not Quiet) then
+				warn("[" .. Brand.Name .. "] OnChanged: " .. tostring(Error))
+			end
+		end
+	end
+
 	local Wrap = function(Tab, TabName)
+		local Owned = {}
+
 		local Flag = function(Props)
 			return Props.Flag or (tostring(TabName) .. "/" .. tostring(Props.Text))
+		end
+
+		local Hook = function(Callback)
+			local Cell = {}
+
+			Cell.Callback = function(...)
+				local Success, Error = true, nil
+
+				if (Callback) then
+					Success, Error = pcall(Callback, ...)
+				end
+
+				Emit(Cell.Flag, Cell.Element, ...)
+
+				if (not Success) then
+					error(Error, 0)
+				end
+			end
+
+			return Cell
+		end
+
+		local Bind = function(Kind, Props, Element, Cell)
+			local Id = Flag(Props)
+			local Key = Id
+			local Count = 1
+
+			while (FlagElements[Key] ~= nil) do
+				Count = Count + 1
+				Key = tostring(Id) .. "#" .. tostring(Count)
+			end
+
+			FlagElements[Key] = Element
+			Cell.Flag = Key
+			Cell.Element = Element
+
+			local _, TrackId = Track(Kind, Id, Element, Props.Save)
+			local Destroy = Element.Destroy
+
+			Element.Destroy = function()
+				if (FlagElements[Key] == Element) then
+					FlagElements[Key] = nil
+				end
+
+				if (TrackId) then
+					Untrack(TrackId)
+				end
+
+				if (Destroy) then
+					Destroy()
+				end
+			end
+
+			table.insert(Owned, Element)
+
+			return Element
 		end
 
 		local Api = {
 			Select = Tab.Select,
 			SetLoading = Tab.SetLoading,
 			IsLoading = Tab.IsLoading,
+			SetText = Tab.SetText,
+			SetIcon = Tab.SetIcon,
+			SetVisible = Tab.SetVisible,
 		}
+
+		Api.Destroy = function()
+			for _, Element in ipairs(table.clone(Owned)) do
+				Element.Destroy()
+			end
+
+			table.clear(Owned)
+
+			Tab.Destroy()
+		end
 
 		Api.Load = function(Callback, Message)
 			Tab.SetLoading(true, Message)
@@ -3597,15 +4181,15 @@ M.Create = function(Options)
 		end
 
 		Api.Divider = function()
-			Tab.AddDivider()
+			return Tab.AddDivider()
 		end
 
 		Api.Label = function(Props)
-			return Tab.AddText(Props.Text)
+			return Tab.AddText(Props.Text, Props.Icon)
 		end
 
 		Api.Paragraph = function(Props)
-			return Tab.AddParagraph(Props.Title or Props.Text, Props.Content or Props.Description or "")
+			return Tab.AddParagraph(Props.Title or Props.Text, Props.Content or Props.Description or "", Props.Icon)
 		end
 
 		Api.Button = function(Props)
@@ -3617,35 +4201,45 @@ M.Create = function(Options)
 		end
 
 		Api.Toggle = function(Props)
-			return Track("Toggle", Flag(Props), Tab.AddToggle(Props.Text, Props.Default, Props.Callback), Props.Save)
+			local Cell = Hook(Props.Callback)
+
+			return Bind("Toggle", Props, Tab.AddToggle(Props.Text, Props.Default, Cell.Callback), Cell)
 		end
 
 		Api.Slider = function(Props)
-			return Track("Slider", Flag(Props), Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Props.Callback, nil, Props.Suffix), Props.Save)
+			local Cell = Hook(Props.Callback)
+
+			return Bind("Slider", Props, Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Cell.Callback, nil, Props.Suffix), Cell)
 		end
 
 		Api.Dropdown = function(Props)
-			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Props.Callback, Props.Multi)
+			local Cell = Hook(Props.Callback)
+			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Cell.Callback, Props.Multi)
 
 			Element.Set(Props.Default, true)
 
-			return Track("Dropdown", Flag(Props), Element, Props.Save)
+			return Bind("Dropdown", Props, Element, Cell)
 		end
 
 		Api.Textbox = function(Props)
-			local Element = Tab.AddTextbox(Props.Text, Props.Placeholder or "", Props.Callback, Props.Multiline, Props.Numeric)
+			local Cell = Hook(Props.Callback)
+			local Element = Tab.AddTextbox(Props.Text, Props.Placeholder or "", Cell.Callback, Props.Multiline, Props.Numeric)
 
 			local Default = Props.Default
-			if Default == nil then
+
+			if (Default == nil) then
 				Default = Props.Numeric and 0 or ""
 			end
+
 			Element.Set(Default, true)
 
-			return Track("Textbox", Flag(Props), Element, Props.Save)
+			return Bind("Textbox", Props, Element, Cell)
 		end
 
 		Api.Keybind = function(Props)
-			return Track("Keybind", Flag(Props), Tab.AddKeybind(Props.Text, Props.Default, Props.Callback, Props.Mode), Props.Save)
+			local Cell = Hook(Props.OnChanged)
+
+			return Bind("Keybind", Props, Tab.AddKeybind(Props.Text, Props.Default, Props.Callback, Props.Mode, Cell.Callback), Cell)
 		end
 
 		Api.Progress = function(Props)
@@ -3653,7 +4247,9 @@ M.Create = function(Options)
 		end
 
 		Api.ColorPicker = function(Props)
-			return Track("ColorPicker", Flag(Props), Tab.AddColorPicker(Props.Text, Props.Default, Props.Callback), Props.Save)
+			local Cell = Hook(Props.Callback)
+
+			return Bind("ColorPicker", Props, Tab.AddColorPicker(Props.Text, Props.Default, Cell.Callback), Cell)
 		end
 
 		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
@@ -3681,7 +4277,7 @@ M.Create = function(Options)
 	end
 
 	Interface.Notify = function(Props)
-		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type, Props.Actions or Props.Buttons)
+		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type, Props.Actions or Props.Buttons, Props.Icon)
 	end
 
 	Interface.Group = function(Name)
@@ -3725,6 +4321,26 @@ M.Create = function(Options)
 		else
 			table.insert(CloseCallbacks, Callback)
 		end
+	end
+
+	Interface.OnChanged = function(Callback)
+		if (type(Callback) ~= "function") then
+			return function() end
+		end
+
+		table.insert(Listeners, Callback)
+
+		return function()
+			local Index = table.find(Listeners, Callback)
+
+			if (Index) then
+				table.remove(Listeners, Index)
+			end
+		end
+	end
+
+	Interface.GetElement = function(Flag)
+		return FindFlag(Flag)
 	end
 
 	local MainTab = nil
