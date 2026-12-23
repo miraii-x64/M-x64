@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.25.0"
+M.Version = "0.26.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -91,6 +91,7 @@ local Presets = {
 }
 
 local PresetNames = { "Red Velvet", "Gold", "Emerald Green" }
+
 local FontFamily = "rbxasset://fonts/families/BuilderSans.json"
 
 local Fonts = {
@@ -819,6 +820,47 @@ M.Create = function(Options)
 		end))
 	end
 
+	local ProfilesSupported = ConfigEnabled and type(listfiles) == "function"
+	local ProfileSuffix = ".profile.json"
+	local AutoPath = "M-x64/" .. SafeName .. ".auto"
+
+	local CleanName = function(Name)
+		Name = string.gsub(tostring(Name or ""), "^%s+", "")
+		Name = string.gsub(Name, "%s+$", "")
+		Name = string.gsub(Name, "[^%w%-_ ]", "")
+
+		return string.sub(Name, 1, 24)
+	end
+
+	local ProfilePath = function(Name)
+		return "M-x64/" .. SafeName .. "." .. Name .. ProfileSuffix
+	end
+
+	local GetAuto = function()
+		local Name = CleanName(ReadFile(AutoPath))
+
+		return Name ~= "" and Name or nil
+	end
+
+	local ReadProfile = function(Name)
+		Name = CleanName(Name)
+
+		if (Name == "") then
+			return nil
+		end
+
+		local Body = ReadFile(ProfilePath(Name))
+
+		if (not Body) then
+			return nil
+		end
+
+		local Success, Data = pcall(function()
+			return HttpService:JSONDecode(Body)
+		end)
+
+		return Success and type(Data) == "table" and Data or nil
+	end
 	if (ConfigEnabled) then
 		local Body = ReadFile(ConfigPath)
 		local Success, Data = pcall(function()
@@ -827,6 +869,15 @@ M.Create = function(Options)
 
 		if (Success and type(Data) == "table") then
 			Saved = Data
+		end
+
+		local Auto = GetAuto()
+		local Profile = Auto and ReadProfile(Auto) or nil
+
+		if (Profile) then
+			for Id, Value in pairs(Profile) do
+				Saved[Id] = Value
+			end
 		end
 	end
 
@@ -851,6 +902,8 @@ M.Create = function(Options)
 		if (Kind == "Toggle" and type(Value) == "boolean") then
 			Set(Value)
 		elseif (Kind == "Slider" and type(Value) == "number") then
+			Set(Value)
+		elseif (Kind == "RangeSlider" and type(Value) == "table") then
 			Set(Value)
 		elseif (Kind == "Textbox" and type(Value) == "string") then
 			Set(Value)
@@ -933,6 +986,117 @@ M.Create = function(Options)
 		end
 	end
 
+	local Profiles = {}
+
+	Profiles.List = function()
+		local Names = {}
+
+		if (not ProfilesSupported) then
+			return Names
+		end
+
+		local Success, Files = pcall(listfiles, "M-x64")
+
+		if (not Success or type(Files) ~= "table") then
+			return Names
+		end
+
+		local Head = SafeName .. "."
+
+		for _, Path in ipairs(Files) do
+			local Base = string.match(tostring(Path), "([^/\\]+)$")
+
+			if (Base and string.sub(Base, 1, #Head) == Head and string.sub(Base, -#ProfileSuffix) == ProfileSuffix) then
+				local Name = string.sub(Base, #Head + 1, #Base - #ProfileSuffix)
+
+				if (Name ~= "") then
+					table.insert(Names, Name)
+				end
+			end
+		end
+
+		table.sort(Names)
+
+		return Names
+	end
+
+	Profiles.Save = function(Name)
+		Name = CleanName(Name)
+
+		if (not ProfilesSupported or not Ready or Name == "") then
+			return false
+		end
+
+		local Data = {}
+
+		for Id, Entry in pairs(Entries) do
+			if (Entry.Kind ~= "Window") then
+				Data[Id] = Serialize(Entry)
+			end
+		end
+
+		local Success, Body = pcall(function()
+			return HttpService:JSONEncode(Data)
+		end)
+
+		return Success and WriteFile(ProfilePath(Name), Body) or false
+	end
+
+	Profiles.Load = function(Name)
+		local Data = ReadProfile(Name)
+
+		if (not Ready or not Data) then
+			return false
+		end
+
+		for Id, Value in pairs(Data) do
+			local Entry = Entries[Id]
+
+			if (Entry) then
+				Restore(Entry, Value)
+			end
+		end
+
+		SaveConfig()
+
+		return true
+	end
+
+	Profiles.GetAuto = GetAuto
+
+	Profiles.SetAuto = function(Name)
+		if (not ProfilesSupported) then
+			return false
+		end
+
+		Name = CleanName(Name)
+
+		if (Name ~= "" and not ReadProfile(Name)) then
+			return false
+		end
+
+		return WriteFile(AutoPath, Name)
+	end
+
+	Profiles.Delete = function(Name)
+		Name = CleanName(Name)
+
+		if (not ProfilesSupported or Name == "" or type(delfile) ~= "function") then
+			return false
+		end
+
+		local Success = pcall(function()
+			if (isfile(ProfilePath(Name))) then
+				delfile(ProfilePath(Name))
+			end
+		end)
+
+		if (Success and GetAuto() == Name) then
+			WriteFile(AutoPath, "")
+		end
+
+		return Success
+	end
 	local Keybinds = {}
 	local Order = 0
 
@@ -1856,12 +2020,170 @@ M.Create = function(Options)
 			return Element
 		end
 
-		Tab.AddDropdown = function(Value, Options, Callback, Multi)
+		Tab.AddRangeSlider = function(Value, Min, Max, Low, High, Step, Callback, Suffix)
+			local Frame = Card(Page, 42)
+			local Item = Register(Frame, Value, "Row")
+			local Span = Max > Min and Max - Min or 1
+			Step = (type(Step) == "number" and Step > 0) and Step or 1
+			Suffix = type(Suffix) == "string" and Suffix or ""
+
+			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
+			Label.Position = UDim2.fromOffset(10, 4)
+			Label.Size = UDim2.new(1, -130, 0, 20)
+			Label.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local Readout = Text(Frame, "", Fonts.Regular, 12, Theme.Muted)
+			Readout.Position = UDim2.new(1, -120, 0, 4)
+			Readout.Size = UDim2.fromOffset(110, 20)
+			Readout.TextXAlignment = Enum.TextXAlignment.Right
+
+			local Hitbox = Button(Frame, "", Theme.Raised)
+			Hitbox.Position = UDim2.fromOffset(10, 23)
+			Hitbox.Size = UDim2.new(1, -20, 0, 16)
+			Hitbox.BackgroundTransparency = 1
+
+			local Track = Rect(Hitbox, Theme.Raised, UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, 6))
+
+			local Fill = Instance.new("Frame", Track)
+			Fill.BackgroundColor3 = Theme.Accent
+			Fill.BorderSizePixel = 0
+
+			local Knobs = {}
+
+			for Index = 1, 2 do
+				local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(6, 12), UDim2.fromScale(0, 0.5))
+				Knob.AnchorPoint = Vector2.new(0.5, 0.5)
+				Knob.ZIndex = 2 + Index
+
+				OnHover(Hitbox, Knob, { Size = UDim2.fromOffset(6, 16) }, { Size = UDim2.fromOffset(6, 12) })
+
+				Knobs[Index] = Knob
+			end
+
+			local CurrentLow = nil
+			local CurrentHigh = nil
+			local Visual = { 0, 1 }
+			local Target = { 0, 1 }
+			local Which = 1
+
+			local Paint = function()
+				Fill.Position = UDim2.fromScale(Visual[1], 0)
+				Fill.Size = UDim2.fromScale(math.max(Visual[2] - Visual[1], 0), 1)
+				Knobs[1].Position = UDim2.fromScale(Visual[1], 0.5)
+				Knobs[2].Position = UDim2.fromScale(Visual[2], 0.5)
+			end
+
+			local Beat = Connect(RunService.Heartbeat, function(Delta)
+				if (Visual[1] == Target[1] and Visual[2] == Target[2]) then
+					return
+				end
+
+				local Blend = 1 - math.exp(-Delta * 26)
+
+				for Index = 1, 2 do
+					Visual[Index] = Visual[Index] + (Target[Index] - Visual[Index]) * Blend
+
+					if (math.abs(Target[Index] - Visual[Index]) < 0.0005) then
+						Visual[Index] = Target[Index]
+					end
+				end
+
+				Paint()
+			end)
+
+			local Cleanup = function()
+				Beat:Disconnect()
+			end
+
+			local Snap = function(Amount)
+				Amount = Min + math.round((Amount - Min) / Step) * Step
+
+				return tonumber(string.format("%.10g", math.clamp(Amount, Min, Max)))
+			end
+
+			local Set = function(NewLow, NewHigh, Silent)
+				if (type(NewLow) == "table") then
+					Silent = NewHigh
+					NewHigh = NewLow[2] or NewLow.High
+					NewLow = NewLow[1] or NewLow.Low
+				end
+
+				if (type(NewLow) ~= "number" or type(NewHigh) ~= "number") then
+					return
+				end
+
+				NewLow = Snap(NewLow)
+				NewHigh = Snap(NewHigh)
+
+				if (NewLow > NewHigh) then
+					NewLow, NewHigh = NewHigh, NewLow
+				end
+
+				if (NewLow == CurrentLow and NewHigh == CurrentHigh) then
+					return
+				end
+
+				CurrentLow = NewLow
+				CurrentHigh = NewHigh
+				Readout.Text = tostring(CurrentLow) .. Suffix .. " - " .. tostring(CurrentHigh) .. Suffix
+				Target = { (CurrentLow - Min) / Span, (CurrentHigh - Min) / Span }
+
+				if (Silent) then
+					Visual = { Target[1], Target[2] }
+
+					Paint()
+				else
+					Run(Callback, { CurrentLow, CurrentHigh })
+				end
+			end
+
+			local Ratio = function(Input)
+				return math.clamp((Input.Position.X - Track.AbsolutePosition.X) / math.max(Track.AbsoluteSize.X, 1), 0, 1)
+			end
+
+			local Move = function(Input)
+				local Amount = Min + Ratio(Input) * (Max - Min)
+
+				if (Which == 1) then
+					Set(math.min(Amount, CurrentHigh), CurrentHigh)
+				else
+					Set(CurrentLow, math.max(Amount, CurrentLow))
+				end
+			end
+
+			Connect(Hitbox.InputBegan, function(Input)
+				if (IsPress(Input) and not ActiveSlider) then
+					local Point = Ratio(Input)
+					local LowRatio = (CurrentLow - Min) / Span
+					local HighRatio = (CurrentHigh - Min) / Span
+
+					if (LowRatio == HighRatio) then
+						Which = Point < LowRatio and 1 or 2
+					else
+						Which = math.abs(Point - LowRatio) <= math.abs(Point - HighRatio) and 1 or 2
+					end
+
+					ActiveSlider = { Input = Input, Move = Move, Page = Page }
+					Page.ScrollingEnabled = false
+
+					Move(Input)
+				end
+			end)
+
+			Set(Low or Min, High or Max, true)
+
+			local Get = function()
+				return { CurrentLow, CurrentHigh }
+			end
+
+			return Extend({ Set = Set, Get = Get }, Item, Label, Cleanup)
+		end		Tab.AddDropdown = function(Value, Options, Callback, Multi)
 			local Frame, Label = Row(Page, Value)
 			local Open = false
 			local Selected = nil
 			local Chosen = {}
 			local Items = {}
+			local Paints = {}
 			local ItemCleaner = Janitor.New()
 			local ListHeight = 0
 			local SearchHeight = 0
@@ -1872,15 +2194,56 @@ M.Create = function(Options)
 			local Header = Button(Frame, "Select", Theme.Raised)
 			Header.Position = UDim2.new(1, -136, 0, 7)
 			Header.Size = UDim2.fromOffset(130, 22)
+			Header.BackgroundTransparency = 0.35
 			Header.TextTruncate = Enum.TextTruncate.AtEnd
+			Header.TextXAlignment = Enum.TextXAlignment.Left
+			Header.TextColor3 = Theme.Muted
 
-			local Pixels = {}
+			local HeaderPadding = Instance.new("UIPadding", Header)
+			HeaderPadding.PaddingLeft = UDim.new(0, 8)
+			HeaderPadding.PaddingRight = UDim.new(0, 24)
 
-			for Index = 1, 5 do
-				local Pixel = Rect(Header, Theme.Muted, UDim2.fromOffset(2, 2), UDim2.new(1, -20 + Index * 2, 0.5, Index <= 3 and Index * 2 - 5 or 7 - Index * 2))
+			local HeaderStroke = Stroke(Header, Theme.Border)
 
-				Pixels[Index] = Pixel
+			local Arrow = Instance.new("Frame", Header)
+			Arrow.BackgroundTransparency = 1
+			Arrow.BorderSizePixel = 0
+			Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+			Arrow.Position = UDim2.new(1, 15, 0.5, 0)
+			Arrow.Size = UDim2.fromOffset(8, 8)
+
+			local Bars = {}
+
+			for Side = 1, 2 do
+				local Bar = Rect(Arrow, Theme.Muted, UDim2.fromOffset(5, 1), UDim2.fromOffset(Side == 1 and 2.5 or 5.5, 4))
+				Bar.AnchorPoint = Vector2.new(0.5, 0.5)
+				Bar.Rotation = Side == 1 and 45 or -45
+				Bar.BackgroundTransparency = 0.15
+
+				table.insert(Bars, Bar)
 			end
+
+			local Hovering = false
+
+			local Tone = function()
+				Tween(HeaderStroke, Motion.Fast, { Color = Open and Theme.Accent or (Hovering and Theme.Muted or Theme.Border), Transparency = Open and 0.35 or 0 })
+
+				for _, Bar in ipairs(Bars) do
+					Tween(Bar, Motion.Fast, { BackgroundColor3 = Hovering and Theme.Text or Theme.Muted })
+				end
+			end
+
+			Connect(Header.MouseEnter, function()
+				Hovering = true
+
+				Tone()
+			end)
+
+			Connect(Header.MouseLeave, function()
+				Hovering = false
+
+				Tone()
+			end)
 
 			Frame.ClipsDescendants = true
 
@@ -1949,10 +2312,13 @@ M.Create = function(Options)
 			end
 
 			local Refresh = function()
-				Header.Text = Describe()
+				local Summary = Describe()
 
-				for Index, Item in ipairs(Items) do
-					Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Options[Index]) and Theme.Accent or Theme.Raised })
+				Header.Text = Summary
+				Header.TextColor3 = ((Multi and next(Chosen) == nil) or (not Multi and Selected == nil)) and Theme.Muted or Theme.Text
+
+				for _, Paint in ipairs(Paints) do
+					Paint()
 				end
 			end
 
@@ -1987,10 +2353,10 @@ M.Create = function(Options)
 				local Count = 0
 
 				for _, Item in ipairs(Items) do
-					Item.Visible = Query == "" or string.find(string.lower(Item.Text), Query, 1, true) ~= nil
+					Item.Visible = Query == "" or string.find(string.lower(Item.Name), Query, 1, true) ~= nil
 
 					if (Item.Visible) then
-						Item.Position = UDim2.fromOffset(2, 2 + Count * 24)
+						Item.Position = UDim2.fromOffset(3, 3 + Count * 24)
 						Count = Count + 1
 					end
 				end
@@ -2012,12 +2378,9 @@ M.Create = function(Options)
 			end
 
 			local Arrows = function(State)
-				for Index, Pixel in ipairs(Pixels) do
-					local Depth = 2 - math.abs(Index - 3)
-					local Offset = (State and -Depth or Depth) * 2 - (State and -1 or 1) * 2
+				Tween(Arrow, Motion.Smooth, { Rotation = State and 180 or 0 })
 
-					Tween(Pixel, Motion.Smooth, { Position = UDim2.new(1, -20 + Index * 2, 0.5, Offset - 1) })
-				end
+				Tone()
 			end
 
 			local Close = nil
@@ -2069,16 +2432,71 @@ M.Create = function(Options)
 
 				table.clear(Items)
 
+				table.clear(Paints)
+
 				for _, Option in ipairs(Options) do
-					local Item = Button(Holder, tostring(Option), Theme.Raised)
-					Item.Size = UDim2.new(1, -7, 0, 22)
+					local Item = Button(Holder, "", Theme.Raised)
+					Item.Name = tostring(Option)
+					Item.Size = UDim2.new(1, -6, 0, 22)
+					Item.BackgroundTransparency = 1
+
+					local Offset = Multi and 28 or 10
+					local Caption = Text(Item, tostring(Option), Fonts.Medium, 12, Theme.Text)
+					Caption.Position = UDim2.fromOffset(Offset, 0)
+					Caption.Size = UDim2.new(1, -Offset - 6, 1, 0)
+					Caption.TextTruncate = Enum.TextTruncate.AtEnd
+
+					local Box = nil
+					local BoxStroke = nil
+					local Check = nil
+					local Bar = nil
+
+					if (Multi) then
+						Box = Rect(Item, Theme.Raised, UDim2.fromOffset(12, 12), UDim2.new(0, 8, 0.5, 0))
+						Box.AnchorPoint = Vector2.new(0, 0.5)
+						Box.BackgroundTransparency = 0.4
+						BoxStroke = Stroke(Box, Theme.Border)
+
+						Check = Rect(Box, Theme.Text, UDim2.fromOffset(4, 4), UDim2.fromScale(0.5, 0.5))
+						Check.AnchorPoint = Vector2.new(0.5, 0.5)
+						Check.BackgroundTransparency = 1
+					else
+						Bar = Rect(Item, Theme.Accent, UDim2.fromOffset(3, 14), UDim2.new(0, 2, 0.5, 0))
+						Bar.AnchorPoint = Vector2.new(0, 0.5)
+						Bar.BackgroundTransparency = 1
+					end
+
+					local Over = false
+
+					local Paint = function()
+						local On = IsOn(Option)
+
+						Caption.FontFace = On and Fonts.Bold or Fonts.Medium
+
+						Tween(Item, Motion.Fast, {
+							BackgroundColor3 = On and Theme.Accent or Theme.Raised,
+							BackgroundTransparency = On and 0.6 or (Over and 0.5 or 1),
+						})
+
+						if (Box) then
+							Tween(Box, Motion.Fast, { BackgroundColor3 = On and Theme.Accent or Theme.Raised, BackgroundTransparency = On and 0 or 0.4 })
+							Tween(BoxStroke, Motion.Fast, { Color = On and Theme.Accent or Theme.Border })
+							Tween(Check, Motion.Fast, { BackgroundTransparency = On and 0 or 1 })
+						else
+							Tween(Bar, Motion.Fast, { BackgroundTransparency = On and 0 or 1 })
+						end
+					end
 
 					ItemCleaner:Connect(Item.MouseEnter, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = (IsOn(Option) and Theme.Accent or Theme.Raised):Lerp(Color3.new(1, 1, 1), 0.1) })
+						Over = true
+
+						Paint()
 					end)
 
 					ItemCleaner:Connect(Item.MouseLeave, function()
-						Tween(Item, Motion.Fast, { BackgroundColor3 = IsOn(Option) and Theme.Accent or Theme.Raised })
+						Over = false
+
+						Paint()
 					end)
 
 					ItemCleaner:Connect(Item.Activated, function()
@@ -2094,9 +2512,9 @@ M.Create = function(Options)
 					end)
 
 					table.insert(Items, Item)
+					table.insert(Paints, Paint)
 				end
 			end
-
 			local SetOptions = function(NewOptions)
 				Options = table.clone(NewOptions)
 
@@ -4222,6 +4640,122 @@ M.Create = function(Options)
 				SaveConfig()
 				Notify("Config reset", "Everything is back to default.", 3, "Success")
 			end)
+
+			if (ProfilesSupported) then
+				local Picked = nil
+				local Typed = ""
+
+				Info.AddSection("Profiles")
+
+				local AutoText = Info.AddText("Auto-load: none")
+
+				local Describe = function()
+					AutoText.SetText("Auto-load: " .. (Profiles.GetAuto() or "none"))
+				end
+
+				local Menu = Info.AddDropdown("Profile", Profiles.List(), function(Value)
+					Picked = Value
+				end)
+
+				local NameBox = Info.AddTextbox("New profile", "Name", function(Value)
+					Typed = Value
+				end)
+
+				local Reload = function(Name)
+					Menu.SetOptions(Profiles.List())
+
+					if (Name) then
+						Menu.Set(Name, true)
+
+						Picked = Name
+					else
+						Picked = nil
+					end
+
+					Describe()
+				end
+
+				Describe()
+
+				Info.AddButton("Save profile", function()
+					if (not Ready or Closing) then
+						return
+					end
+
+					local Name = CleanName(Typed ~= "" and Typed or Picked)
+
+					if (Name == "") then
+						Notify("Profile", "Type a name or pick a profile first.", 3, "Warning")
+
+						return
+					end
+
+					if (Profiles.Save(Name)) then
+						NameBox.Set("", true)
+
+						Typed = ""
+
+						Reload(Name)
+						Notify("Profile saved", Name, 3, "Success")
+					else
+						Notify("Profile", "Couldn't write the profile.", 3, "Error")
+					end
+				end)
+
+				Info.AddButton("Load profile", function()
+					if (not Ready or Closing) then
+						return
+					end
+
+					if (not Picked) then
+						Notify("Profile", "Pick a profile first.", 3, "Warning")
+
+						return
+					end
+
+					if (Profiles.Load(Picked)) then
+						Notify("Profile loaded", Picked, 3, "Success")
+					else
+						Notify("Profile", "That profile can't be read.", 3, "Error")
+					end
+				end)
+
+				Info.AddButton("Use as auto-load", function()
+					if (not Picked) then
+						Notify("Profile", "Pick a profile first.", 3, "Warning")
+
+						return
+					end
+
+					if (Profiles.SetAuto(Picked)) then
+						Describe()
+						Notify("Auto-load", Picked .. " will load at startup.", 3, "Success")
+					end
+				end)
+
+				Info.AddButton("Clear auto-load", function()
+					Profiles.SetAuto("")
+					Describe()
+				end)
+
+				if (type(delfile) == "function") then
+					Info.AddConfirmButton("Delete profile", function()
+						if (not Picked) then
+							Notify("Profile", "Pick a profile first.", 3, "Warning")
+
+							return
+						end
+
+						local Name = Picked
+
+						if (Profiles.Delete(Name)) then
+							Reload(nil)
+							Menu.Set(nil, true)
+							Notify("Profile deleted", Name, 3, "Success")
+						end
+					end)
+				end
+			end
 		else
 			Info.AddText("Saving isn't supported here.")
 		end
@@ -4515,6 +5049,18 @@ M.Create = function(Options)
 			return Bind("Slider", Props, Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Cell.Callback, nil, Props.Suffix), Cell)
 		end
 
+		Api.RangeSlider = function(Props)
+			local Default = type(Props.Default) == "table" and Props.Default or {}
+
+			local Cell = Hook(function(Range)
+				if (Props.Callback) then
+					Props.Callback(Range[1], Range[2])
+				end
+			end)
+
+			return Bind("RangeSlider", Props, Tab.AddRangeSlider(Props.Text, Props.Min or 0, Props.Max or 100, Default[1] or Default.Low or Props.Low, Default[2] or Default.High or Props.High, Props.Step, Cell.Callback, Props.Suffix), Cell)
+		end
+
 		Api.Dropdown = function(Props)
 			local Cell = Hook(Props.Callback)
 			local Element = Tab.AddDropdown(Props.Text, Props.Options or {}, Cell.Callback, Props.Multi)
@@ -4650,7 +5196,7 @@ M.Create = function(Options)
 			return Bind("ColorPicker", Props, Tab.AddColorPicker(Props.Text, Props.Default, Cell.Callback), Cell)
 		end
 
-		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
+		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
 			local Original = Api[Kind]
 
 			Api[Kind] = function(Props)
@@ -4796,13 +5342,22 @@ M.Create = function(Options)
 		end
 	end
 
+	Interface.Profiles = {
+		List = Profiles.List,
+		Save = Profiles.Save,
+		Load = Profiles.Load,
+		Delete = Profiles.Delete,
+		GetAuto = Profiles.GetAuto,
+		SetAuto = Profiles.SetAuto,
+	}
+
 	Interface.GetElement = function(Flag)
 		return FindFlag(Flag)
 	end
 
 	local MainTab = nil
 
-	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
+	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
 		Interface[Kind] = function(Props)
 			if (not MainTab) then
 				MainTab = Interface.Tab({ Name = "Main" })
