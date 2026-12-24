@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.26.1"
+M.Version = "0.30.0"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -182,6 +182,13 @@ local Rect = function(Parent, Color, Size, Position)
 	return Frame
 end
 
+local Round = function(Object, Radius)
+	local Corner = Instance.new("UICorner", Object)
+	Corner.CornerRadius = Radius >= 1 and UDim.new(0, Radius) or UDim.new(Radius, 0)
+
+	return Corner
+end
+
 local Property = function(Object, Key)
 	return {
 		Set = function(Value)
@@ -292,6 +299,56 @@ M.Create = function(Options)
 			["\""] = "&quot;",
 			["'"] = "&apos;",
 		}))
+	end
+
+	local Markdown = function(Value)
+		local Codes = {}
+
+		local Source = Escape((string.gsub(tostring(Value), "[\1\r]", "")))
+
+		Source = string.gsub(Source, "`([^`\n]+)`", function(Code)
+			table.insert(Codes, Code)
+
+			return "\1" .. tostring(#Codes) .. "\1"
+		end)
+
+		local Lines = string.split(Source, "\n")
+
+		for Index, Line in ipairs(Lines) do
+			local Hashes, Heading = string.match(Line, "^(#+)%s+(.+)$")
+			local Indent, Entry = string.match(Line, "^(%s*)[%-%*]%s+(.+)$")
+			local Quote = string.match(Line, "^&gt;%s?(.*)$")
+
+			if (Hashes) then
+				Line = '<font size="' .. tostring(math.max(18 - (#Hashes - 1) * 2, 13)) .. '"><b>' .. Heading .. "</b></font>"
+			elseif (Entry) then
+				Line = Indent .. "  •  " .. Entry
+			elseif (Quote) then
+				Line = "<i>|  " .. Quote .. "</i>"
+			end
+
+			Line = string.gsub(Line, "%[([^%]]+)%]%(([^%)%s]+)%)", function(Caption)
+				return '<u><font color="#' .. Theme.Accent:Lerp(Color3.new(1, 1, 1), 0.35):ToHex() .. '">' .. Caption .. "</font></u>"
+			end)
+
+			Line = string.gsub(Line, "%*%*%*(.-)%*%*%*", "<b><i>%1</i></b>")
+			Line = string.gsub(Line, "%*%*(.-)%*%*", "<b>%1</b>")
+			Line = string.gsub(Line, "__(.-)__", "<u>%1</u>")
+			Line = string.gsub(Line, "~~(.-)~~", "<s>%1</s>")
+			Line = string.gsub(Line, "%*([^%*]+)%*", function(Inner)
+				if (string.match(Inner, "^%s") or string.match(Inner, "%s$")) then
+					return nil
+				end
+
+				return "<i>" .. Inner .. "</i>"
+			end)
+
+			Lines[Index] = Line
+		end
+
+		return (string.gsub(table.concat(Lines, "\n"), "\1(%d+)\1", function(Index)
+			return '<font face="RobotoMono">' .. Codes[tonumber(Index)] .. "</font>"
+		end))
 	end
 
 	local LogoMarkup = function()
@@ -425,12 +482,14 @@ M.Create = function(Options)
 		local Grow = Index * 4
 
 		local Layer = Rect(ShadowHolder, Color3.new(0, 0, 0), UDim2.new(1, Grow * 2, 1, Grow * 2), UDim2.new(0.5, 0, 0.5, 4))
+		Round(Layer, 10 + Grow)
 		Layer.AnchorPoint = Vector2.new(0.5, 0.5)
 		Layer.BackgroundTransparency = ({ 0.88, 0.92, 0.96 })[Index]
 		Layer.ZIndex = 0
 	end
 
 	local Main = Rect(Screen, Theme.Background, UDim2.fromOffset(Width, Height), UDim2.fromScale(0.5, 0.5))
+	Round(Main, 10)
 	Main.Name = "Main"
 	Main.AnchorPoint = Vector2.new(0.5, 0.5)
 	Main.BackgroundTransparency = 0.2
@@ -440,7 +499,7 @@ M.Create = function(Options)
 	Stroke(Main, Theme.Border).Transparency = 0.35
 	Glass(Main, 135, 0.22, 190)
 
-	local Sheen = Rect(Main, Color3.new(1, 1, 1), UDim2.new(1, 0, 0, 1), UDim2.fromOffset(0, 0))
+	local Sheen = Rect(Main, Color3.new(1, 1, 1), UDim2.new(1, -20, 0, 1), UDim2.fromOffset(10, 0))
 	Sheen.BackgroundTransparency = 0.86
 	Sheen.ZIndex = 8
 
@@ -637,9 +696,10 @@ M.Create = function(Options)
 
 	local CreateControl = function(Name, Offset, Kind, Key, Parent)
 		local Control = Instance.new("TextButton", Parent or TitleBar)
+		Round(Control, 5)
 		Control.Name = Name
-		Control.Position = UDim2.new(1, -Offset, 0, 0)
-		Control.Size = UDim2.fromOffset(28, BarHeight - 1)
+		Control.Position = UDim2.new(1, -Offset - 2, 0, 3)
+		Control.Size = UDim2.fromOffset(26, BarHeight - 7)
 		Control.BackgroundColor3 = Theme[Key]
 		Control.BackgroundTransparency = 1
 		Control.BorderSizePixel = 0
@@ -708,7 +768,7 @@ M.Create = function(Options)
 	Content.ClipsDescendants = true
 
 	local Sidebar = Instance.new("ScrollingFrame", Content)
-	Sidebar.Size = UDim2.new(0, 120, 1, 0)
+	Sidebar.Size = UDim2.new(0, 132, 1, 0)
 	Sidebar.BackgroundTransparency = 1
 	Sidebar.BorderSizePixel = 0
 	Sidebar.CanvasSize = UDim2.new()
@@ -716,8 +776,8 @@ M.Create = function(Options)
 	Sidebar.ScrollBarThickness = 0
 
 	local Pages = Instance.new("Frame", Content)
-	Pages.Position = UDim2.fromOffset(120, 0)
-	Pages.Size = UDim2.new(1, -120, 1, 0)
+	Pages.Position = UDim2.fromOffset(132, 0)
+	Pages.Size = UDim2.new(1, -132, 1, 0)
 	Pages.BackgroundTransparency = 1
 	Pages.ClipsDescendants = true
 
@@ -733,12 +793,12 @@ M.Create = function(Options)
 		Padding.PaddingRight = UDim.new(0, Inset)
 	end
 
-	List(Sidebar, 2, 6)
+	List(Sidebar, 3, 8)
 
 	local SearchBox = Instance.new("TextBox", Sidebar)
 	SearchBox.Name = "Search"
 	SearchBox.LayoutOrder = 0
-	SearchBox.Size = UDim2.new(1, 0, 0, 26)
+	SearchBox.Size = UDim2.new(1, 0, 0, 28)
 	SearchBox.BackgroundColor3 = Theme.Raised
 	SearchBox.PlaceholderText = "Search"
 	SearchBox.PlaceholderColor3 = Theme.Muted
@@ -753,6 +813,7 @@ M.Create = function(Options)
 	SearchPadding.PaddingRight = UDim.new(0, 8)
 
 	local SearchStroke = Stroke(SearchBox, Theme.Border)
+	Round(SearchBox, 5)
 
 	local SearchGap = Instance.new("Frame", Sidebar)
 	SearchGap.Name = "Gap"
@@ -761,7 +822,7 @@ M.Create = function(Options)
 	SearchGap.BorderSizePixel = 0
 	SearchGap.Size = UDim2.new(1, 0, 0, 4)
 
-	local Line = Rect(Content, Theme.Border, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(120, 0))
+	local Line = Rect(Content, Theme.Border, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(132, 0))
 	Line.BackgroundTransparency = 0.4
 
 	local Grip = Instance.new("TextButton", Main)
@@ -1108,6 +1169,7 @@ M.Create = function(Options)
 		return Success
 	end
 	local Keybinds = {}
+	local KeybindListing = {}
 	local Order = 0
 
 	local NextOrder = function()
@@ -1255,6 +1317,7 @@ M.Create = function(Options)
 		Object.AutoButtonColor = false
 
 		Style(Object, Value, Fonts.Medium, 12, Theme.Text)
+		Round(Object, 5)
 
 		return Object
 	end
@@ -1268,9 +1331,9 @@ M.Create = function(Options)
 		LastCard = Frame
 		CardCount = CardCount + 1
 		Frame.LayoutOrder = NextOrder()
-		Frame.BackgroundTransparency = 0.38
-		Stroke(Frame, Color3.new(1, 1, 1)).Transparency = 0.93
-		Glass(Frame, 90, 0.3, 215)
+		Frame.BackgroundTransparency = 0.42
+		Stroke(Frame, Color3.new(1, 1, 1)).Transparency = 0.94
+		Round(Frame, 6)
 
 		OnHover(Frame, Frame, function()
 			return { BackgroundColor3 = Theme.Raised }
@@ -1449,13 +1512,13 @@ M.Create = function(Options)
 
 		local TabButton = Button(Sidebar, "", Theme.Raised)
 		TabButton.LayoutOrder = NextOrder()
-		TabButton.Size = UDim2.new(1, 0, 0, 26)
+		TabButton.Size = UDim2.new(1, 0, 0, 30)
 		TabButton.BackgroundTransparency = 1
 		TabButton.BackgroundColor3 = Theme.Accent
 
-		local Indicator = Rect(TabButton, Theme.Danger, UDim2.fromOffset(2, 0), UDim2.fromScale(0, 0.5))
+		local Indicator = Rect(TabButton, Theme.Danger, UDim2.fromOffset(3, 0), UDim2.new(0, 3, 0.5, 0))
 		Indicator.AnchorPoint = Vector2.new(0, 0.5)
-		Indicator.Visible = false
+		Round(Indicator, 2)
 		local Caption = Text(TabButton, Name, Fonts.Medium, 12, Theme.Muted)
 		Caption.Position = UDim2.fromOffset(Resolved and 30 or 10, 0)
 		Caption.Size = UDim2.new(1, Resolved and -34 or -14, 1, 0)
@@ -1473,33 +1536,44 @@ M.Create = function(Options)
 
 		local Loading = false
 		local Dead = false
-		local Bars = {}
 		local Pulse = nil
 
 		local Spinner = Rect(TabButton, Theme.Danger, UDim2.fromOffset(6, 6), UDim2.new(1, -14, 0.5, -3))
 		Spinner.Visible = false
 
 		local Loader = Rect(Pages, Theme.Background, UDim2.fromScale(1, 1))
+		Round(Loader, 10)
 		Loader.Name = "Loader"
 		Loader.BackgroundTransparency = 0.04
 		Loader.Visible = false
 		Loader.Active = true
 		Loader.ZIndex = 8
 
-		List(Loader, 8, 12)
+		local Ring = Instance.new("Frame", Loader)
+		Ring.BackgroundTransparency = 1
+		Ring.BorderSizePixel = 0
+		Ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		Ring.Position = UDim2.new(0.5, 0, 0.5, -14)
+		Ring.Size = UDim2.fromOffset(28, 28)
+		Ring.ZIndex = 9
+		Round(Ring, 0.5)
+
+		local RingStroke = Stroke(Ring, Theme.Accent)
+		RingStroke.Thickness = 3
+
+		local Sweep = Instance.new("UIGradient", RingStroke)
+		Sweep.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.75, 0.85),
+			NumberSequenceKeypoint.new(1, 1),
+		})
 
 		local LoaderText = Text(Loader, "Loading...", Fonts.Medium, 12, Theme.Muted)
-		LoaderText.LayoutOrder = 1
-		LoaderText.Size = UDim2.new(1, 0, 0, 20)
+		LoaderText.AnchorPoint = Vector2.new(0.5, 0.5)
+		LoaderText.Position = UDim2.new(0.5, 0, 0.5, 18)
+		LoaderText.Size = UDim2.new(1, -24, 0, 20)
+		LoaderText.TextXAlignment = Enum.TextXAlignment.Center
 		LoaderText.ZIndex = 9
-
-		for Index, Height in ipairs({ 36, 36, 36, 36 }) do
-			local Bar = Rect(Loader, Theme.Surface, UDim2.new(Index == 4 and 0.6 or 1, 0, 0, Height))
-			Bar.LayoutOrder = Index + 1
-			Bar.ZIndex = 9
-
-			table.insert(Bars, Bar)
-		end
 
 		local Tab = {}
 
@@ -1528,9 +1602,7 @@ M.Create = function(Options)
 
 					Spinner.BackgroundTransparency = 0.6 * (1 - (math.sin(Time * 6) + 1) / 2)
 
-					for Index, Bar in ipairs(Bars) do
-						Bar.BackgroundTransparency = 0.4 + 0.4 * ((math.sin(Time * 3 - Index * 0.7) + 1) / 2)
-					end
+					Sweep.Rotation = (Time * 360) % 360
 				end)
 			elseif (Pulse) then
 				Pulse:Disconnect()
@@ -1561,7 +1633,7 @@ M.Create = function(Options)
 				Tween(Current.Button, Motion.Fast, { BackgroundTransparency = 1 })
 				Tween(Current.Caption, Motion.Fast, { TextColor3 = Theme.Muted })
 				Tween(Current.Image, Motion.Fast, { ImageColor3 = Theme.Muted })
-				Tween(Current.Indicator, Motion.Fast, { Size = UDim2.fromOffset(2, 0) })
+				Tween(Current.Indicator, Motion.Fast, { Size = UDim2.fromOffset(3, 0) })
 			end
 
 			Current = { Page = Page, Button = TabButton, Indicator = Indicator, Caption = Caption, Image = Image, Loader = Loader }
@@ -1573,7 +1645,7 @@ M.Create = function(Options)
 			Tween(TabButton, Motion.Fast, { BackgroundTransparency = 0.75 })
 			Tween(Caption, Motion.Fast, { TextColor3 = Theme.Text })
 			Tween(Image, Motion.Fast, { ImageColor3 = Theme.Text })
-			Tween(Indicator, Motion.Smooth, { Size = UDim2.new(0, 2, 1, 0) })
+			Tween(Indicator, Motion.Smooth, { Size = UDim2.new(0, 3, 0.5, 0) })
 		end
 
 		Tab.AddSection = function(Value, Collapsible, Open)
@@ -1598,11 +1670,49 @@ M.Create = function(Options)
 				Item.Open = Open ~= false
 			end
 
+			local Arrow = nil
+
+			if (Collapsible) then
+				Arrow = Instance.new("Frame", Label)
+				Arrow.BackgroundTransparency = 1
+				Arrow.BorderSizePixel = 0
+				Arrow.AnchorPoint = Vector2.new(0.5, 0.5)
+				Arrow.Position = UDim2.new(1, -9, 1, -8)
+				Arrow.Size = UDim2.fromOffset(8, 8)
+				Arrow.Rotation = Open == false and -90 or 0
+
+				local Bars = {}
+
+				for Side = 1, 2 do
+					local Bar = Rect(Arrow, Theme.Muted, UDim2.fromOffset(5, 1), UDim2.fromOffset(Side == 1 and 2.5 or 5.5, 4))
+					Bar.AnchorPoint = Vector2.new(0.5, 0.5)
+					Bar.Rotation = Side == 1 and 45 or -45
+
+					table.insert(Bars, Bar)
+				end
+
+				Connect(Label.MouseEnter, function()
+					Tween(Label, Motion.Fast, { TextColor3 = Theme.Text })
+
+					for _, Bar in ipairs(Bars) do
+						Tween(Bar, Motion.Fast, { BackgroundColor3 = Theme.Text })
+					end
+				end)
+
+				Connect(Label.MouseLeave, function()
+					Tween(Label, Motion.Fast, { TextColor3 = Theme.Muted })
+
+					for _, Bar in ipairs(Bars) do
+						Tween(Bar, Motion.Fast, { BackgroundColor3 = Theme.Muted })
+					end
+				end)
+			end
+
 			local Paint = function()
-				if (Collapsible) then
-					Label.Text = (Item.Open and "- " or "+ ") .. Base
-				else
-					Label.Text = Base
+				Label.Text = Base
+
+				if (Arrow) then
+					Tween(Arrow, Motion.Smooth, { Rotation = Item.Open and 0 or -90 })
 				end
 			end
 
@@ -1657,7 +1767,7 @@ M.Create = function(Options)
 			return Extend({}, Item, nil)
 		end
 
-		Tab.AddText = function(Value, Icon)
+		Tab.AddText = function(Value, Icon, Rich)
 			local Resolved = ResolveIcon(Icon)
 			local Label = Text(Page, Value, Fonts.Regular, 12, Theme.Muted)
 			Label.LayoutOrder = NextOrder()
@@ -1690,11 +1800,29 @@ M.Create = function(Options)
 
 			local Item = Register(Object, Value, "Text")
 			local Element = Extend({}, Item, Label)
+			local Raw = tostring(Value)
+
+			if (Rich) then
+				Label.RichText = true
+				Label.Text = Markdown(Raw)
+			end
+
+			local Write = Element.SetText
+
+			Element.SetText = function(NewText)
+				Raw = tostring(NewText)
+
+				Write(Raw)
+
+				if (Rich) then
+					Label.Text = Markdown(Raw)
+				end
+			end
 
 			Element.Set = Element.SetText
 
 			Element.Get = function()
-				return Label.Text
+				return Raw
 			end
 
 			Element.SetColor = function(Color)
@@ -1719,7 +1847,7 @@ M.Create = function(Options)
 			return Element
 		end
 
-		Tab.AddParagraph = function(Title, Content, Icon)
+		Tab.AddParagraph = function(Title, Content, Icon, Rich)
 			local Resolved = ResolveIcon(Icon)
 			local Offset = Resolved and 22 or 0
 			local Frame = Card(Page, 0)
@@ -1743,6 +1871,15 @@ M.Create = function(Options)
 			Body.AutomaticSize = Enum.AutomaticSize.Y
 			Body.TextWrapped = true
 
+			local Raw = tostring(Content or "")
+
+			local Write = function()
+				Body.RichText = Rich == true
+				Body.Text = Rich and Markdown(Raw) or Raw
+			end
+
+			Write()
+
 			local Pad = Instance.new("UIPadding", Frame)
 			Pad.PaddingBottom = UDim.new(0, 10)
 
@@ -1756,7 +1893,7 @@ M.Create = function(Options)
 				Body.Position = UDim2.fromOffset(10 + Offset, HasTitle and 28 or 8)
 				Body.Size = UDim2.new(1, -20 - Offset, 0, 0)
 
-				Item.Text = Heading.Text .. " " .. Body.Text
+				Item.Text = Heading.Text .. " " .. Raw
 
 				if (SearchQuery ~= "") then
 					RefreshPage()
@@ -1773,7 +1910,9 @@ M.Create = function(Options)
 				end
 
 				if (NewContent ~= nil) then
-					Body.Text = tostring(NewContent)
+					Raw = tostring(NewContent)
+
+					Write()
 				end
 
 				Layout()
@@ -1786,7 +1925,9 @@ M.Create = function(Options)
 			end
 
 			Element.SetText = function(NewContent)
-				Body.Text = tostring(NewContent)
+				Raw = tostring(NewContent)
+
+				Write()
 
 				Layout()
 			end
@@ -1800,7 +1941,7 @@ M.Create = function(Options)
 			end
 
 			Element.Get = function()
-				return Heading.Text, Body.Text
+				return Heading.Text, Raw
 			end
 
 			Element.SetColor = function(Color)
@@ -1859,10 +2000,12 @@ M.Create = function(Options)
 			local Track = Button(Frame, "", Theme.Raised)
 			Track.Position = UDim2.new(1, -44, 0, 10)
 			Track.Size = UDim2.fromOffset(34, 16)
+			Track:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
 
 
 
 			local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(12, 12))
+			Round(Knob, 6)
 
 
 			local Set = function(NewState, Silent)
@@ -1923,14 +2066,17 @@ M.Create = function(Options)
 			Hitbox.BackgroundTransparency = 1
 
 			local Track = Rect(Hitbox, Theme.Raised, UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, 6))
+			Round(Track, 2)
 
 
 
 			local Fill = Instance.new("Frame", Track)
 			Fill.BackgroundColor3 = Theme.Accent
 			Fill.BorderSizePixel = 0
+			Round(Fill, 2)
 
 			local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(6, 12), UDim2.fromScale(0, 0.5))
+			Round(Knob, 3)
 			Knob.AnchorPoint = Vector2.new(0.5, 0.5)
 			Knob.ZIndex = 2
 
@@ -2047,9 +2193,11 @@ M.Create = function(Options)
 			Strip.BackgroundTransparency = 0.35
 
 			Stroke(Strip, Theme.Border)
+			Round(Strip, 6)
 
 			local Pill = Rect(Strip, Theme.Accent, UDim2.new(1 / Count, -4, 1, -4), UDim2.new(0, 2, 0, 2))
 			Pill.BackgroundTransparency = 0.15
+			Round(Pill, 4)
 			Pill.Visible = false
 
 			local Buttons = {}
@@ -2145,15 +2293,18 @@ M.Create = function(Options)
 			Hitbox.BackgroundTransparency = 1
 
 			local Track = Rect(Hitbox, Theme.Raised, UDim2.new(1, 0, 0, 4), UDim2.fromOffset(0, 6))
+			Round(Track, 2)
 
 			local Fill = Instance.new("Frame", Track)
 			Fill.BackgroundColor3 = Theme.Accent
 			Fill.BorderSizePixel = 0
+			Round(Fill, 2)
 
 			local Knobs = {}
 
 			for Index = 1, 2 do
 				local Knob = Rect(Track, Theme.Text, UDim2.fromOffset(6, 12), UDim2.fromScale(0, 0.5))
+				Round(Knob, 3)
 				Knob.AnchorPoint = Vector2.new(0.5, 0.5)
 				Knob.ZIndex = 2 + Index
 
@@ -2361,6 +2512,7 @@ M.Create = function(Options)
 
 			Style(Search, "", Fonts.Regular, 12, Theme.Text)
 			Stroke(Search, Theme.Border)
+			Round(Search, 5)
 
 			local Holder = Instance.new("ScrollingFrame", Frame)
 			Holder.BackgroundColor3 = Theme.Background
@@ -2372,6 +2524,7 @@ M.Create = function(Options)
 			Holder.Size = UDim2.new(1, -20, 0, 0)
 
 			Stroke(Holder, Theme.Border).Transparency = 0.5
+			Round(Holder, 6)
 
 			local Get = function()
 				if (Multi) then
@@ -2558,6 +2711,7 @@ M.Create = function(Options)
 						Box.AnchorPoint = Vector2.new(0, 0.5)
 						Box.BackgroundTransparency = 0.4
 						BoxStroke = Stroke(Box, Theme.Border)
+						Round(Box, 3)
 
 						Check = Rect(Box, Theme.Text, UDim2.fromOffset(4, 4), UDim2.fromScale(0.5, 0.5))
 						Check.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -2742,7 +2896,7 @@ M.Create = function(Options)
 			Box.PlaceholderColor3 = Theme.Muted
 			Box.ClearTextOnFocus = false
 			Box.ClipsDescendants = true
-			Box.TextXAlignment = Enum.TextXAlignment.Left
+			Box.TextXAlignment = Enum.TextXAlignment.Center
 			Box.TextYAlignment = Multiline and Enum.TextYAlignment.Top or Enum.TextYAlignment.Center
 			Box.MultiLine = Multiline
 			Box.TextWrapped = Multiline
@@ -2760,6 +2914,7 @@ M.Create = function(Options)
 			Style(Box, "", Fonts.Regular, 12, Theme.Text)
 
 			local BoxStroke = Stroke(Box, Theme.Border)
+			Round(Box, 5)
 
 			if Numeric then
 				Box:GetPropertyChangedSignal("Text"):Connect(function()
@@ -2888,6 +3043,17 @@ M.Create = function(Options)
 
 			table.insert(Keybinds, Handler)
 
+			local Listing = {
+				Name = function()
+					return Item.Text
+				end,
+				State = function()
+					return Key, Mode, Active
+				end,
+			}
+
+			table.insert(KeybindListing, Listing)
+
 			local Release = Connect(InputService.InputEnded, function(Input)
 				if (not Dead and Mode == "Hold" and Key and Input.KeyCode == Key and Active) then
 					Active = false
@@ -2899,6 +3065,12 @@ M.Create = function(Options)
 				Dead = true
 
 				Release:Disconnect()
+
+				local Position = table.find(KeybindListing, Listing)
+
+				if (Position) then
+					table.remove(KeybindListing, Position)
+				end
 
 				task.defer(function()
 					local Index = table.find(Keybinds, Handler)
@@ -2952,7 +3124,9 @@ M.Create = function(Options)
 			Percent.TextXAlignment = Enum.TextXAlignment.Right
 
 			local Track = Rect(Frame, Theme.Raised, UDim2.new(1, -20, 0, 3), UDim2.fromOffset(10, 30))
+			Round(Track, 2)
 			local Fill = Rect(Track, Theme.Accent, UDim2.fromScale(0, 1))
+			Round(Fill, 2)
 
 			local Set = function(NewAmount)
 				Amount = math.clamp(NewAmount, 0, 100)
@@ -2988,8 +3162,11 @@ M.Create = function(Options)
 			Toggle.Size = UDim2.new(1, -136, 0, 36)
 
 			local Checker = function(Parent, Columns, Rows)
-				local Base = Rect(Parent, Color3.fromRGB(61, 61, 64), UDim2.fromScale(1, 1))
-				Base.ClipsDescendants = true
+				local Base = Instance.new("CanvasGroup", Parent)
+				Base.BackgroundColor3 = Color3.fromRGB(61, 61, 64)
+				Base.BorderSizePixel = 0
+				Base.Size = UDim2.fromScale(1, 1)
+				Round(Base, 4)
 
 				for Column = 0, Columns - 1 do
 					for Row = 0, Rows - 1 do
@@ -3004,6 +3181,7 @@ M.Create = function(Options)
 
 			if (UseAlpha) then
 				local Backdrop = Rect(Frame, Color3.fromRGB(61, 61, 64), UDim2.fromOffset(34, 22), UDim2.new(1, -44, 0, 7))
+				Round(Backdrop, 4)
 
 				Checker(Backdrop, 4, 2)
 			end			local Swatch = Button(Frame, "", Current)
@@ -3024,17 +3202,21 @@ M.Create = function(Options)
 			Style(Hex, "", Fonts.Regular, 12, Theme.Text)
 
 			local HexStroke = Stroke(Hex, Theme.Border)
+			Round(Hex, 5)
 
 			local Field = Rect(Frame, Color3.fromHSV(Hue, 1, 1), UDim2.new(1, -44, 0, PanelHeight), UDim2.fromOffset(10, 44))
+			Round(Field, 6)
 			Field.Active = true
 
 			Stroke(Field, Theme.Border)
 
 			local White = Rect(Field, Color3.new(1, 1, 1), UDim2.fromScale(1, 1))
+			Round(White, 6)
 			local WhiteFade = Instance.new("UIGradient", White)
 			WhiteFade.Transparency = NumberSequence.new(0, 1)
 
 			local Black = Rect(Field, Color3.new(0, 0, 0), UDim2.fromScale(1, 1))
+			Round(Black, 6)
 			local BlackFade = Instance.new("UIGradient", Black)
 			BlackFade.Rotation = 90
 			BlackFade.Transparency = NumberSequence.new(1, 0)
@@ -3051,6 +3233,7 @@ M.Create = function(Options)
 			CursorRing.Thickness = 2
 
 			local Strip = Rect(Frame, Color3.new(1, 1, 1), UDim2.new(0, 14, 0, PanelHeight), UDim2.new(1, -24, 0, 44))
+			Round(Strip, 4)
 			Strip.Active = true
 
 			Stroke(Strip, Theme.Border)
@@ -3068,6 +3251,7 @@ M.Create = function(Options)
 			})
 
 			local Marker = Rect(Strip, Theme.Text, UDim2.new(1, 4, 0, 3), UDim2.fromScale(0.5, 0))
+			Round(Marker, 2)
 			Marker.AnchorPoint = Vector2.new(0.5, 0.5)
 			Marker.ZIndex = 3
 
@@ -3079,17 +3263,20 @@ M.Create = function(Options)
 
 			if (UseAlpha) then
 				local Backdrop = Rect(Frame, Color3.fromRGB(61, 61, 64), UDim2.new(1, -20, 0, 12), UDim2.fromOffset(10, 44 + PanelHeight + 8))
+				Round(Backdrop, 4)
 
 				Checker(Backdrop, 28, 2)
 				Stroke(Backdrop, Theme.Border)
 
 				Ribbon = Rect(Backdrop, Current, UDim2.fromScale(1, 1))
+				Round(Ribbon, 4)
 				Ribbon.Active = true
 
 				local Fade = Instance.new("UIGradient", Ribbon)
 				Fade.Transparency = NumberSequence.new(1, 0)
 
 				AlphaMarker = Rect(Ribbon, Theme.Text, UDim2.new(0, 3, 1, 4), UDim2.fromScale(Alpha, 0.5))
+				Round(AlphaMarker, 2)
 				AlphaMarker.AnchorPoint = Vector2.new(0.5, 0.5)
 				AlphaMarker.ZIndex = 3
 
@@ -3479,6 +3666,20 @@ M.Create = function(Options)
 
 		Connect(TabButton.Activated, Tab.Select)
 
+		Connect(TabButton.MouseEnter, function()
+			if (not Current or Current.Page ~= Page) then
+				Tween(TabButton, Motion.Fast, { BackgroundTransparency = 0.9 })
+				Tween(Caption, Motion.Fast, { TextColor3 = Theme.Text })
+			end
+		end)
+
+		Connect(TabButton.MouseLeave, function()
+			if (not Current or Current.Page ~= Page) then
+				Tween(TabButton, Motion.Fast, { BackgroundTransparency = 1 })
+				Tween(Caption, Motion.Fast, { TextColor3 = Theme.Muted })
+			end
+		end)
+
 		Entry = { Select = Tab.Select, Button = TabButton, Refresh = RefreshPage, Hidden = false }
 
 		table.insert(Tabs, Entry)
@@ -3514,6 +3715,7 @@ M.Create = function(Options)
 	end)
 
 	local Overlay = Instance.new("TextButton", Main)
+	Round(Overlay, 10)
 	Overlay.Name = "Confirm"
 	Overlay.Size = UDim2.fromScale(1, 1)
 	Overlay.BackgroundColor3 = Theme.Background
@@ -3533,6 +3735,7 @@ M.Create = function(Options)
 	Modal.BorderSizePixel = 0
 	Modal.GroupTransparency = 1
 	Modal.Active = true
+	Round(Modal, 8)
 
 
 	local ModalStroke = Stroke(Modal, Theme.Border)
@@ -3551,6 +3754,7 @@ M.Create = function(Options)
 
 	local CreateModalButton = function(Text, Offset, Color)
 		local Button = Instance.new("TextButton", Modal)
+		Round(Button, 6)
 		Button.Position = UDim2.fromOffset(Offset, 60)
 		Button.Size = UDim2.fromOffset(102, 28)
 		Button.BackgroundColor3 = Theme[Color]
@@ -3868,8 +4072,9 @@ M.Create = function(Options)
 	Main.Visible = false
 
 	local Splash = Instance.new("CanvasGroup", Screen)
+	Round(Splash, 10)
 	Splash.Name = "Splash"
-	Splash.Size = UDim2.fromOffset(300, 96)
+	Splash.Size = UDim2.fromOffset(260, 140)
 	Splash.Position = UDim2.new(0.5, 0, 0.5, 10)
 	Splash.AnchorPoint = Vector2.new(0.5, 0.5)
 	Splash.BackgroundColor3 = Theme.Background
@@ -3877,14 +4082,14 @@ M.Create = function(Options)
 	Splash.BorderSizePixel = 0
 	Splash.GroupTransparency = 1
 
-	Rect(Splash, Theme.Danger, UDim2.new(0, 2, 1, 0))
+	Stroke(Splash, Theme.Border).Transparency = 0.5
 
 	local SplashText = function(Value, FontFace, Size, Color, Position)
 		local Label = Instance.new("TextLabel", Splash)
 		Label.Position = Position
 		Label.Size = UDim2.new(1, -32, 0, 22)
 		Label.BackgroundTransparency = 1
-		Label.TextXAlignment = Enum.TextXAlignment.Left
+		Label.TextXAlignment = Enum.TextXAlignment.Center
 		Label.RichText = true
 
 		Style(Label, Value, FontFace, Size, Color)
@@ -3892,17 +4097,17 @@ M.Create = function(Options)
 		return Label
 	end
 
-	SplashText(BrandMarkup(false), Fonts.Bold, 20, Theme.Text, UDim2.fromOffset(18, 16))
+	SplashText(BrandMarkup(false), Fonts.Bold, 22, Theme.Text, UDim2.fromOffset(16, 28))
 
-	local Status = SplashText("", Fonts.Regular, 12, Theme.Muted, UDim2.fromOffset(18, 46))
+	local Status = SplashText("", Fonts.Regular, 12, Theme.Muted, UDim2.fromOffset(16, 58))
 
-	local Segments = {}
+	local SplashTrack = Rect(Splash, Theme.Raised, UDim2.new(1, -48, 0, 4), UDim2.fromOffset(24, 96))
+	Round(SplashTrack, 2)
 
-	for Index = 1, 3 do
-		local Track = Rect(Splash, Theme.Raised, UDim2.fromOffset(84, 3), UDim2.fromOffset(18 + (Index - 1) * 90, 76))
+	local SplashFill = Rect(SplashTrack, Theme.Accent, UDim2.fromScale(0, 1))
+	Round(SplashFill, 2)
 
-		Segments[Index] = Rect(Track, Theme.Danger, UDim2.fromScale(0, 1))
-	end
+	local SplashPercent = SplashText("0%", Fonts.Regular, 11, Theme.Muted, UDim2.fromOffset(16, 104))
 
 	local WaitUntil = function(Check, Timeout)
 		local Deadline = os.clock() + Timeout
@@ -4000,6 +4205,7 @@ M.Create = function(Options)
 
 		local Field = Rect(Panel, Theme.Surface, UDim2.new(1, -32, 0, 36), UDim2.fromOffset(16, FieldY))
 		Field.BackgroundTransparency = 0.3
+		Round(Field, 6)
 
 		local FieldStroke = Stroke(Field, Theme.Border)
 
@@ -4372,7 +4578,7 @@ M.Create = function(Options)
 			Child.Visible = true
 		end
 
-		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(300, 96) })
+		Tween(Splash, Motion.Smooth, { Size = UDim2.fromOffset(260, 140) })
 
 		return true
 	end
@@ -4388,7 +4594,9 @@ M.Create = function(Options)
 			Status.Text = Step[1]
 			Step[2]()
 
-			Tween(Segments[Index], Motion.Smooth, { Size = UDim2.fromScale(1, 1) }).Completed:Wait()
+			SplashPercent.Text = tostring(math.floor(Index / #Steps * 100 + 0.5)) .. "%"
+
+			Tween(SplashFill, Motion.Smooth, { Size = UDim2.fromScale(Index / #Steps, 1) }).Completed:Wait()
 		end
 
 		if (not Screen.Parent or Closing) then
@@ -4452,7 +4660,7 @@ M.Create = function(Options)
 
 	local ActiveToasts = {}
 
-	local Notify = function(Title, Message, Duration, Type, Actions, Icon)
+	local Notify = function(Title, Message, Duration, Type, Actions, Icon, Rich)
 		if (Closing) then
 			return
 		end
@@ -4472,6 +4680,7 @@ M.Create = function(Options)
 		Toast.BackgroundColor3 = Theme.Background
 		Toast.BackgroundTransparency = 0.25
 		Toast.BorderSizePixel = 0
+		Round(Toast, 8)
 
 		Rect(Toast, Colors[Type] or Theme.Accent, UDim2.new(0, 2, 1, 0))
 
@@ -4502,6 +4711,11 @@ M.Create = function(Options)
 		Body.Size = UDim2.new(1, -20, 0, 300)
 		Body.TextWrapped = true
 		Body.TextYAlignment = Enum.TextYAlignment.Top
+
+		if (Rich) then
+			Body.RichText = true
+			Body.Text = Markdown(Message)
+		end
 
 		local ActionRow = nil
 		local ActionButtons = {}
@@ -4660,6 +4874,7 @@ M.Create = function(Options)
 		Modal.BorderSizePixel = 0
 		Modal.GroupTransparency = 1
 		Modal.Active = true
+		Round(Modal, 10)
 
 		local ModalStroke = Stroke(Modal, Theme.Border)
 		ModalStroke.Transparency = 1
@@ -4688,6 +4903,8 @@ M.Create = function(Options)
 
 		if (Props.Text ~= nil and tostring(Props.Text) ~= "") then
 			local Body = Text(Holder, tostring(Props.Text), Fonts.Regular, 12, Theme.Muted)
+			Body.RichText = Props.Markdown == true
+			Body.Text = Props.Markdown and Markdown(Props.Text) or tostring(Props.Text)
 			Body.LayoutOrder = 2
 			Body.Size = UDim2.new(1, 0, 0, 0)
 			Body.AutomaticSize = Enum.AutomaticSize.Y
@@ -5187,6 +5404,7 @@ M.Create = function(Options)
 	local ShowTip = function(Value)
 		if (not TipFrame) then
 			TipFrame = Rect(Screen, Theme.Raised, UDim2.fromOffset(0, 0))
+			Round(TipFrame, 5)
 			TipFrame.AutomaticSize = Enum.AutomaticSize.XY
 			TipFrame.ZIndex = 40
 			TipFrame.Visible = false
@@ -5223,6 +5441,7 @@ M.Create = function(Options)
 		end
 
 		local Cover = Rect(Frame, Theme.Background, UDim2.fromScale(1, 1))
+		Round(Cover, 6)
 		Cover.BackgroundTransparency = 0.4
 		Cover.Active = true
 		Cover.ZIndex = 10
@@ -5375,11 +5594,11 @@ M.Create = function(Options)
 		end
 
 		Api.Label = function(Props)
-			return Tab.AddText(Props.Text, Props.Icon)
+			return Tab.AddText(Props.Text, Props.Icon, Props.Markdown)
 		end
 
 		Api.Paragraph = function(Props)
-			return Tab.AddParagraph(Props.Title or Props.Text, Props.Content or Props.Description or "", Props.Icon)
+			return Tab.AddParagraph(Props.Title or Props.Text, Props.Content or Props.Description or "", Props.Icon, Props.Markdown)
 		end
 
 		Api.Button = function(Props)
@@ -5580,7 +5799,7 @@ M.Create = function(Options)
 	end
 
 	Interface.Notify = function(Props)
-		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type, Props.Actions or Props.Buttons, Props.Icon)
+		Notify(Props.Title or Brand.Name, Props.Text or "", Props.Duration, Props.Type, Props.Actions or Props.Buttons, Props.Icon, Props.Markdown)
 	end
 
 	Interface.Group = function(Name)
@@ -5728,6 +5947,7 @@ M.Create = function(Options)
 		local Title = tostring(Props.Text or Brand.Name)
 
 		local Holder = Rect(Screen, Theme.Surface, UDim2.fromOffset(0, 24), Corner[2])
+		Round(Holder, 6)
 		Holder.Name = "Watermark"
 		Holder.AnchorPoint = Corner[1]
 		Holder.AutomaticSize = Enum.AutomaticSize.X
@@ -5821,6 +6041,171 @@ M.Create = function(Options)
 		end
 
 		WatermarkCurrent = Element
+
+		return Element
+	end
+	local KeybindListCurrent = nil
+
+	Interface.KeybindList = function(Props)
+		if (Closing) then
+			return nil
+		end
+
+		Props = type(Props) == "table" and Props or {}
+
+		if (KeybindListCurrent) then
+			KeybindListCurrent.Destroy()
+		end
+
+		local Places = {
+			Left = { Vector2.new(0, 0.5), UDim2.new(0, 12, 0.5, 0) },
+			Right = { Vector2.new(1, 0.5), UDim2.new(1, -12, 0.5, 0) },
+			TopLeft = { Vector2.new(0, 0), UDim2.fromOffset(12, 48) },
+			TopRight = { Vector2.new(1, 0), UDim2.new(1, -12, 0, 48) },
+		}
+
+		local Place = Places[Props.Position] or Places.Left
+		local ShowInactive = Props.ShowInactive ~= false
+		local Shown = Props.Visible ~= false
+		local Dead = false
+
+		local Holder = Rect(Screen, Theme.Surface, UDim2.fromOffset(160, 0), Place[2])
+		Round(Holder, 6)
+		Holder.Name = "KeybindList"
+		Holder.AnchorPoint = Place[1]
+		Holder.AutomaticSize = Enum.AutomaticSize.Y
+		Holder.BackgroundTransparency = 0.2
+		Holder.ZIndex = 3
+		Holder.Visible = false
+
+		Stroke(Holder, Theme.Border)
+
+		local Line = Rect(Holder, Theme.Accent, UDim2.new(1, 0, 0, 2))
+		Line.ZIndex = 4
+
+		local Head = Text(Holder, tostring(Props.Title or "Keybinds"), Fonts.Bold, 12, Theme.Text)
+		Head.Position = UDim2.fromOffset(10, 4)
+		Head.Size = UDim2.new(1, -20, 0, 20)
+		Head.ZIndex = 4
+
+		local Body = Instance.new("Frame", Holder)
+		Body.BackgroundTransparency = 1
+		Body.BorderSizePixel = 0
+		Body.Position = UDim2.fromOffset(0, 26)
+		Body.Size = UDim2.new(1, 0, 0, 0)
+		Body.AutomaticSize = Enum.AutomaticSize.Y
+		Body.ZIndex = 4
+
+		local Layout = Instance.new("UIListLayout", Body)
+		Layout.SortOrder = Enum.SortOrder.LayoutOrder
+
+		local Padding = Instance.new("UIPadding", Body)
+		Padding.PaddingBottom = UDim.new(0, 6)
+
+		local Rows = {}
+		local Last = nil
+		local Elapsed = 0
+
+		local Rebuild = function()
+			local Lines = {}
+			local Signature = {}
+
+			for _, Listing in ipairs(KeybindListing) do
+				local Key, Mode, Active = Listing.State()
+				local Name = Listing.Name()
+
+				if ((Key or Mode == "Always") and (ShowInactive or Active or Mode == "Always")) then
+					local Display = Mode == "Always" and "Always" or (Key and Key.Name or "-")
+
+					table.insert(Lines, { Name, Display, Active or Mode == "Always" })
+					table.insert(Signature, Name .. "|" .. Display .. "|" .. tostring(Active or Mode == "Always"))
+				end
+			end
+
+			local Joined = table.concat(Signature, "\n")
+
+			if (Joined == Last) then
+				return
+			end
+
+			Last = Joined
+
+			for _, Row in ipairs(Rows) do
+				Row:Destroy()
+			end
+
+			table.clear(Rows)
+
+			for Index, Entry in ipairs(Lines) do
+				local Line = Instance.new("Frame", Body)
+				Line.BackgroundTransparency = 1
+				Line.BorderSizePixel = 0
+				Line.Size = UDim2.new(1, 0, 0, 18)
+				Line.LayoutOrder = Index
+				Line.ZIndex = 4
+
+				if (Entry[3]) then
+					local Mark = Rect(Line, Theme.Accent, UDim2.fromOffset(2, 12), UDim2.new(0, 4, 0.5, 0))
+					Mark.AnchorPoint = Vector2.new(0, 0.5)
+					Mark.ZIndex = 5
+				end
+
+				local Name = Text(Line, Entry[1], Fonts.Medium, 12, Entry[3] and Theme.Text or Theme.Muted)
+				Name.Position = UDim2.fromOffset(12, 0)
+				Name.Size = UDim2.new(1, -72, 1, 0)
+				Name.TextTruncate = Enum.TextTruncate.AtEnd
+				Name.ZIndex = 5
+
+				local Key = Text(Line, "[" .. Entry[2] .. "]", Fonts.Regular, 12, Entry[3] and Theme.Accent or Theme.Muted)
+				Key.Position = UDim2.new(1, -62, 0, 0)
+				Key.Size = UDim2.new(0, 52, 1, 0)
+				Key.TextXAlignment = Enum.TextXAlignment.Right
+				Key.ZIndex = 5
+
+				table.insert(Rows, Line)
+			end
+
+			Holder.Visible = Shown and #Rows > 0
+		end
+
+		local Beat = Connect(RunService.Heartbeat, function(Delta)
+			Elapsed = Elapsed + Delta
+
+			if (Elapsed >= 0.1) then
+				Elapsed = 0
+
+				Rebuild()
+			end
+		end)
+
+		Rebuild()
+
+		local Element = {}
+
+		Element.SetTitle = function(NewTitle)
+			Head.Text = tostring(NewTitle)
+		end
+
+		Element.SetVisible = function(State)
+			Shown = State ~= false
+			Holder.Visible = Shown and #Rows > 0
+		end
+
+		Element.Destroy = function()
+			if (Dead) then
+				return
+			end
+
+			Dead = true
+			Beat:Disconnect()
+			Holder:Destroy()
+
+			if (KeybindListCurrent == Element) then
+				KeybindListCurrent = nil
+			end
+		end
+
+		KeybindListCurrent = Element
 
 		return Element
 	end
