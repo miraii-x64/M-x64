@@ -40,7 +40,7 @@ local RunService = GetService("RunService")
 local HttpService = GetService("HttpService")
 
 local M = {}
-M.Version = "0.26.0"
+M.Version = "0.26.1"
 
 local DefaultTheme = {
 	Background = Color3.fromRGB(10, 9, 11),
@@ -106,10 +106,10 @@ local BarHeight = 28
 local BlurSize = 18
 
 local Motion = {
-	Fast = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-	Smooth = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-	Spring = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-	Exit = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+	Fast = TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+	Smooth = TweenInfo.new(0.26, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+	Spring = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+	Exit = TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.In),
 }
 
 local Animate = true
@@ -889,6 +889,12 @@ M.Create = function(Options)
 		end
 
 		if (Entry.Kind == "ColorPicker") then
+			local Alpha = Entry.Element.GetAlpha and Entry.Element.GetAlpha() or 1
+
+			if (Alpha < 1) then
+				return Value:ToHex() .. string.format("%02X", math.round(Alpha * 255))
+			end
+
 			return Value:ToHex()
 		end
 
@@ -903,6 +909,8 @@ M.Create = function(Options)
 			Set(Value)
 		elseif (Kind == "Slider" and type(Value) == "number") then
 			Set(Value)
+		elseif (Kind == "Segmented" and Value ~= nil) then
+			Set(Value)
 		elseif (Kind == "RangeSlider" and type(Value) == "table") then
 			Set(Value)
 		elseif (Kind == "Textbox" and type(Value) == "string") then
@@ -910,10 +918,12 @@ M.Create = function(Options)
 		elseif (Kind == "Dropdown" and Value ~= nil) then
 			Set(Value)
 		elseif (Kind == "ColorPicker" and type(Value) == "string") then
-			local Success, Color = pcall(Color3.fromHex, Value)
+			local Success, Color = pcall(Color3.fromHex, string.sub(Value, 1, 6))
 
 			if (Success and typeof(Color) == "Color3") then
-				Set(Color)
+				local Tail = tonumber(string.sub(Value, 7, 8), 16)
+
+				Set(Color, nil, Tail and Tail / 255 or 1)
 			end
 		elseif ((Kind == "Theme" or Kind == "Window") and type(Value) == "table") then
 			Set(Value)
@@ -1940,7 +1950,7 @@ M.Create = function(Options)
 					return
 				end
 
-				Visual = Visual + (Target - Visual) * (1 - math.exp(-Delta * 26))
+				Visual = Visual + (Target - Visual) * (1 - math.exp(-Delta * 34))
 
 				if (math.abs(Target - Visual) < 0.0005) then
 					Visual = Target
@@ -2020,7 +2030,99 @@ M.Create = function(Options)
 			return Element
 		end
 
-		Tab.AddRangeSlider = function(Value, Min, Max, Low, High, Step, Callback, Suffix)
+		Tab.AddSegmented = function(Value, Options, Default, Callback)
+			Options = table.clone(Options)
+
+			local Frame = Card(Page, 66)
+			local Item = Register(Frame, Value, "Row")
+			local Count = math.max(#Options, 1)
+			local Selected = nil
+
+			local Label = Text(Frame, Value, Fonts.Medium, 14, Theme.Text)
+			Label.Position = UDim2.fromOffset(10, 4)
+			Label.Size = UDim2.new(1, -20, 0, 20)
+			Label.TextTruncate = Enum.TextTruncate.AtEnd
+
+			local Strip = Rect(Frame, Theme.Raised, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 31))
+			Strip.BackgroundTransparency = 0.35
+
+			Stroke(Strip, Theme.Border)
+
+			local Pill = Rect(Strip, Theme.Accent, UDim2.new(1 / Count, -4, 1, -4), UDim2.new(0, 2, 0, 2))
+			Pill.BackgroundTransparency = 0.15
+			Pill.Visible = false
+
+			local Buttons = {}
+
+			local Paint = function()
+				for Index, Choice in ipairs(Buttons) do
+					Tween(Choice, Motion.Fast, { TextColor3 = Options[Index] == Selected and Theme.Text or Theme.Muted })
+				end
+			end
+
+			local Set = function(Option, Silent)
+				local Index = table.find(Options, Option)
+
+				if (not Index or Option == Selected) then
+					return
+				end
+
+				Selected = Option
+
+				if (Pill.Visible) then
+					Tween(Pill, Motion.Smooth, { Position = UDim2.new((Index - 1) / Count, 2, 0, 2) })
+				else
+					Pill.Position = UDim2.new((Index - 1) / Count, 2, 0, 2)
+					Pill.Visible = true
+				end
+
+				Paint()
+
+				if (not Silent) then
+					Run(Callback, Selected)
+				end
+			end
+
+			for Index, Option in ipairs(Options) do
+				local Choice = Button(Strip, tostring(Option), Theme.Raised)
+				Choice.BackgroundTransparency = 1
+				Choice.TextColor3 = Theme.Muted
+				Choice.TextTruncate = Enum.TextTruncate.AtEnd
+				Choice.Size = UDim2.fromScale(1 / Count, 1)
+				Choice.Position = UDim2.fromScale((Index - 1) / Count, 0)
+				Choice.ZIndex = 2
+
+				Connect(Choice.MouseEnter, function()
+					if (Options[Index] ~= Selected) then
+						Tween(Choice, Motion.Fast, { TextColor3 = Theme.Text })
+					end
+				end)
+
+				Connect(Choice.MouseLeave, function()
+					if (Options[Index] ~= Selected) then
+						Tween(Choice, Motion.Fast, { TextColor3 = Theme.Muted })
+					end
+				end)
+
+				Connect(Choice.Activated, function()
+					Set(Option)
+				end)
+
+				Buttons[Index] = Choice
+			end
+
+			if (Default ~= nil and table.find(Options, Default)) then
+				Set(Default, true)
+			elseif (#Options > 0) then
+				Set(Options[1], true)
+			end
+
+			local Get = function()
+				return Selected
+			end
+
+			return Extend({ Set = Set, Get = Get }, Item, Label)
+		end		Tab.AddRangeSlider = function(Value, Min, Max, Low, High, Step, Callback, Suffix)
 			local Frame = Card(Page, 42)
 			local Item = Register(Frame, Value, "Row")
 			local Span = Max > Min and Max - Min or 1
@@ -2078,7 +2180,7 @@ M.Create = function(Options)
 					return
 				end
 
-				local Blend = 1 - math.exp(-Delta * 26)
+				local Blend = 1 - math.exp(-Delta * 34)
 
 				for Index = 1, 2 do
 					Visual[Index] = Visual[Index] + (Target[Index] - Visual[Index]) * Blend
@@ -2868,15 +2970,47 @@ M.Create = function(Options)
 			return Extend({ Set = Set, Get = Get }, Item, Label)
 		end
 
-		Tab.AddColorPicker = function(Value, Default, Callback)
+		Tab.AddColorPicker = function(Value, Default, Callback, UseAlpha, DefaultAlpha)
 			local Frame, Label = Row(Page, Value)
 			local Owner = Register(Frame, Value, "Row")
 			local Current = typeof(Default) == "Color3" and Default or Color3.new(1, 1, 1)
-			local Sliders = {}
+			local Open = false
+			local PanelHeight = 100
+			UseAlpha = UseAlpha == true
+			local Alpha = UseAlpha and math.clamp(tonumber(DefaultAlpha) or 1, 0, 1) or 1
+			local PanelTotal = UseAlpha and 174 or 154
+			local Hue, Saturation, Brightness = Current:ToHSV()
 
-			local Swatch = Rect(Frame, Current, UDim2.fromOffset(34, 16), UDim2.new(1, -44, 0, 10))
+			Frame.ClipsDescendants = true
 
-			Stroke(Swatch, Theme.Border)
+			local Toggle = Button(Frame, "", Theme.Raised)
+			Toggle.BackgroundTransparency = 1
+			Toggle.Size = UDim2.new(1, -136, 0, 36)
+
+			local Checker = function(Parent, Columns, Rows)
+				local Base = Rect(Parent, Color3.fromRGB(61, 61, 64), UDim2.fromScale(1, 1))
+				Base.ClipsDescendants = true
+
+				for Column = 0, Columns - 1 do
+					for Row = 0, Rows - 1 do
+						if ((Column + Row) % 2 == 0) then
+							Rect(Base, Color3.fromRGB(104, 104, 108), UDim2.fromScale(1 / Columns, 1 / Rows), UDim2.fromScale(Column / Columns, Row / Rows))
+						end
+					end
+				end
+
+				return Base
+			end
+
+			if (UseAlpha) then
+				local Backdrop = Rect(Frame, Color3.fromRGB(61, 61, 64), UDim2.fromOffset(34, 22), UDim2.new(1, -44, 0, 7))
+
+				Checker(Backdrop, 4, 2)
+			end			local Swatch = Button(Frame, "", Current)
+			Swatch.Position = UDim2.new(1, -44, 0, 7)
+			Swatch.Size = UDim2.fromOffset(34, 22)
+
+			local SwatchStroke = Stroke(Swatch, Theme.Border)
 
 			local Hex = Instance.new("TextBox", Frame)
 			Hex.Position = UDim2.new(1, -126, 0, 7)
@@ -2891,38 +3025,243 @@ M.Create = function(Options)
 
 			local HexStroke = Stroke(Hex, Theme.Border)
 
+			local Field = Rect(Frame, Color3.fromHSV(Hue, 1, 1), UDim2.new(1, -44, 0, PanelHeight), UDim2.fromOffset(10, 44))
+			Field.Active = true
+
+			Stroke(Field, Theme.Border)
+
+			local White = Rect(Field, Color3.new(1, 1, 1), UDim2.fromScale(1, 1))
+			local WhiteFade = Instance.new("UIGradient", White)
+			WhiteFade.Transparency = NumberSequence.new(0, 1)
+
+			local Black = Rect(Field, Color3.new(0, 0, 0), UDim2.fromScale(1, 1))
+			local BlackFade = Instance.new("UIGradient", Black)
+			BlackFade.Rotation = 90
+			BlackFade.Transparency = NumberSequence.new(1, 0)
+
+			local Cursor = Rect(Field, Color3.new(1, 1, 1), UDim2.fromOffset(10, 10), UDim2.fromScale(0, 0))
+			Cursor.AnchorPoint = Vector2.new(0.5, 0.5)
+			Cursor.BackgroundTransparency = 1
+			Cursor.ZIndex = 3
+
+			local CursorShape = Instance.new("UICorner", Cursor)
+			CursorShape.CornerRadius = UDim.new(1, 0)
+
+			local CursorRing = Stroke(Cursor, Color3.new(1, 1, 1))
+			CursorRing.Thickness = 2
+
+			local Strip = Rect(Frame, Color3.new(1, 1, 1), UDim2.new(0, 14, 0, PanelHeight), UDim2.new(1, -24, 0, 44))
+			Strip.Active = true
+
+			Stroke(Strip, Theme.Border)
+
+			local Rainbow = Instance.new("UIGradient", Strip)
+			Rainbow.Rotation = 90
+			Rainbow.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHSV(0, 1, 1)),
+				ColorSequenceKeypoint.new(1 / 6, Color3.fromHSV(1 / 6, 1, 1)),
+				ColorSequenceKeypoint.new(2 / 6, Color3.fromHSV(2 / 6, 1, 1)),
+				ColorSequenceKeypoint.new(3 / 6, Color3.fromHSV(3 / 6, 1, 1)),
+				ColorSequenceKeypoint.new(4 / 6, Color3.fromHSV(4 / 6, 1, 1)),
+				ColorSequenceKeypoint.new(5 / 6, Color3.fromHSV(5 / 6, 1, 1)),
+				ColorSequenceKeypoint.new(1, Color3.fromHSV(0, 1, 1)),
+			})
+
+			local Marker = Rect(Strip, Theme.Text, UDim2.new(1, 4, 0, 3), UDim2.fromScale(0.5, 0))
+			Marker.AnchorPoint = Vector2.new(0.5, 0.5)
+			Marker.ZIndex = 3
+
+			Stroke(Marker, Theme.Background)
+
+			local Ribbon = nil
+			local Tint = nil
+			local AlphaMarker = nil
+
+			if (UseAlpha) then
+				local Backdrop = Rect(Frame, Color3.fromRGB(61, 61, 64), UDim2.new(1, -20, 0, 12), UDim2.fromOffset(10, 44 + PanelHeight + 8))
+
+				Checker(Backdrop, 28, 2)
+				Stroke(Backdrop, Theme.Border)
+
+				Ribbon = Rect(Backdrop, Current, UDim2.fromScale(1, 1))
+				Ribbon.Active = true
+
+				local Fade = Instance.new("UIGradient", Ribbon)
+				Fade.Transparency = NumberSequence.new(1, 0)
+
+				AlphaMarker = Rect(Ribbon, Theme.Text, UDim2.new(0, 3, 1, 4), UDim2.fromScale(Alpha, 0.5))
+				AlphaMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+				AlphaMarker.ZIndex = 3
+
+				Stroke(AlphaMarker, Theme.Background)
+			end			local Paint = function()
+				Field.BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)
+				Cursor.Position = UDim2.fromScale(Saturation, 1 - Brightness)
+				Marker.Position = UDim2.fromScale(0.5, Hue)
+				Swatch.BackgroundTransparency = 1 - Alpha
+
+				if (Ribbon) then
+					Ribbon.BackgroundColor3 = Current
+					AlphaMarker.Position = UDim2.fromScale(Alpha, 0.5)
+				end
+			end
+
 			local Apply = function(Color)
 				Current = Color
 				Swatch.BackgroundColor3 = Color
 				Hex.Text = "#" .. Color:ToHex()
+
+				Paint()
 			end
 
-			for _, Letter in ipairs({ "R", "G", "B" }) do
-				Sliders[Letter] = Tab.AddSlider(Letter, 0, 255, math.round(Current[Letter] * 255), 1, function()
-					Apply(Color3.fromRGB(Sliders.R.Get(), Sliders.G.Get(), Sliders.B.Get()))
+			local Fire = function()
+				if (UseAlpha) then
+					Run(Callback, Current, Alpha)
+				else
 					Run(Callback, Current)
-				end, Owner)
+				end
 			end
 
-			local Set = function(Color, Silent)
+			local Set = function(Color, Silent, NewAlpha)
 				if (typeof(Color) ~= "Color3") then
 					return
 				end
 
-				Apply(Color)
-
-				for _, Letter in ipairs({ "R", "G", "B" }) do
-					Sliders[Letter].Set(Color[Letter] * 255, true)
+				if (UseAlpha and type(NewAlpha) == "number") then
+					Alpha = math.clamp(NewAlpha, 0, 1)
 				end
 
+				local NewHue, NewSaturation, NewBrightness = Color:ToHSV()
+
+				if (NewSaturation > 0 and NewBrightness > 0) then
+					Hue = NewHue
+				end
+
+				Saturation = NewSaturation
+				Brightness = NewBrightness
+
+				Apply(Color)
+
 				if (not Silent) then
-					Run(Callback, Current)
+					Fire()
 				end
 			end
 
 			local Get = function()
 				return Current
 			end
+
+			local Commit = function()
+				Apply(Color3.fromHSV(Hue, Saturation, Brightness))
+				Fire()
+			end
+
+			local MoveField = function(Input)
+				Saturation = math.clamp((Input.Position.X - Field.AbsolutePosition.X) / math.max(Field.AbsoluteSize.X, 1), 0, 1)
+				Brightness = 1 - math.clamp((Input.Position.Y - Field.AbsolutePosition.Y) / math.max(Field.AbsoluteSize.Y, 1), 0, 1)
+
+				Commit()
+			end
+
+			local MoveStrip = function(Input)
+				Hue = math.clamp((Input.Position.Y - Strip.AbsolutePosition.Y) / math.max(Strip.AbsoluteSize.Y, 1), 0, 1)
+
+				Commit()
+			end
+
+			local Grab = function(Target, Move)
+				Connect(Target.InputBegan, function(Input)
+					if (IsPress(Input) and not ActiveSlider and Open) then
+						ActiveSlider = { Input = Input, Move = Move, Page = Page }
+						Page.ScrollingEnabled = false
+
+						Move(Input)
+					end
+				end)
+			end
+
+			Grab(Field, MoveField)
+			Grab(Strip, MoveStrip)
+
+			local SetAlpha = function(NewAlpha, Silent)
+				if (not UseAlpha or type(NewAlpha) ~= "number") then
+					return
+				end
+
+				Alpha = math.clamp(NewAlpha, 0, 1)
+
+				Paint()
+
+				if (not Silent) then
+					Fire()
+				end
+			end
+
+			if (Ribbon) then
+				Grab(Ribbon, function(Input)
+					SetAlpha(math.round(math.clamp((Input.Position.X - Ribbon.AbsolutePosition.X) / math.max(Ribbon.AbsoluteSize.X, 1), 0, 1) * 100) / 100)
+				end)
+			end
+
+			local Close = nil
+
+			local Fit = function()
+				Tween(Frame, Motion.Smooth, { Size = UDim2.new(1, 0, 0, Open and PanelTotal or 36) })
+			end
+
+			Close = function()
+				if (not Open) then
+					return
+				end
+
+				Open = false
+
+				if (ActivePopup == Close) then
+					ActivePopup = nil
+				end
+
+				Fit()
+			end
+
+			local OpenPanel = function()
+				ClosePopup()
+
+				Open = true
+				ActivePopup = Close
+
+				Fit()
+
+				task.delay(Motion.Smooth.Time, function()
+					if (not Open or not Page.Parent) then
+						return
+					end
+
+					local Overflow = Frame.AbsolutePosition.Y + Frame.AbsoluteSize.Y - Page.AbsolutePosition.Y - Page.AbsoluteSize.Y + 8 * Scale.Scale
+
+					if (Overflow > 0) then
+						Tween(Page, Motion.Smooth, { CanvasPosition = Vector2.new(0, Page.CanvasPosition.Y + Overflow / Scale.Scale) })
+					end
+				end)
+			end
+
+			local Flip = function()
+				if (Open) then
+					ClosePopup()
+				else
+					OpenPanel()
+				end
+			end
+
+			Connect(Toggle.Activated, Flip)
+			Connect(Swatch.Activated, Flip)
+
+			Connect(Swatch.MouseEnter, function()
+				Tween(SwatchStroke, Motion.Fast, { Color = Theme.Muted })
+			end)
+
+			Connect(Swatch.MouseLeave, function()
+				Tween(SwatchStroke, Motion.Fast, { Color = Theme.Border })
+			end)
 
 			Connect(Hex.Focused, function()
 				Tween(HexStroke, Motion.Fast, { Color = Theme.Accent })
@@ -2940,11 +3279,25 @@ M.Create = function(Options)
 				end
 			end)
 
+			local Cleanup = function()
+				if (ActivePopup == Close) then
+					ActivePopup = nil
+				end
+			end
+
 			Apply(Current)
 
-			return Extend({ Set = Set, Get = Get }, Owner, Label)
-		end
+			local Element = { Set = Set, Get = Get }
 
+			if (UseAlpha) then
+				Element.SetAlpha = SetAlpha
+				Element.GetAlpha = function()
+					return Alpha
+				end
+			end
+
+			return Extend(Element, Owner, Label, Cleanup)
+		end
 		Tab.AddConfirmButton = function(Value, Callback)
 			local Object = Button(Page, Value, Theme.Raised)
 			Object.LayoutOrder = NextOrder()
@@ -5049,6 +5402,12 @@ M.Create = function(Options)
 			return Bind("Slider", Props, Tab.AddSlider(Props.Text, Props.Min or 0, Props.Max or 100, Props.Default, Props.Step, Cell.Callback, nil, Props.Suffix), Cell)
 		end
 
+		Api.Segmented = function(Props)
+			local Cell = Hook(Props.Callback)
+
+			return Bind("Segmented", Props, Tab.AddSegmented(Props.Text, Props.Options or {}, Props.Default, Cell.Callback), Cell)
+		end
+
 		Api.RangeSlider = function(Props)
 			local Default = type(Props.Default) == "table" and Props.Default or {}
 
@@ -5193,10 +5552,10 @@ M.Create = function(Options)
 		Api.ColorPicker = function(Props)
 			local Cell = Hook(Props.Callback)
 
-			return Bind("ColorPicker", Props, Tab.AddColorPicker(Props.Text, Props.Default, Cell.Callback), Cell)
+			return Bind("ColorPicker", Props, Tab.AddColorPicker(Props.Text, Props.Default, Cell.Callback, Props.Alpha, Props.DefaultAlpha), Cell)
 		end
 
-		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
+		for _, Kind in ipairs({ "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Segmented", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker" }) do
 			local Original = Api[Kind]
 
 			Api[Kind] = function(Props)
@@ -5342,6 +5701,129 @@ M.Create = function(Options)
 		end
 	end
 
+	local WatermarkCurrent = nil
+
+	Interface.Watermark = function(Props)
+		if (Closing) then
+			return nil
+		end
+
+		Props = type(Props) == "table" and Props or { Text = tostring(Props or Brand.Name) }
+
+		if (WatermarkCurrent) then
+			WatermarkCurrent.Destroy()
+		end
+
+		local Corners = {
+			TopLeft = { Vector2.new(0, 0), UDim2.fromOffset(12, 12) },
+			TopRight = { Vector2.new(1, 0), UDim2.new(1, -12, 0, 12) },
+			BottomLeft = { Vector2.new(0, 1), UDim2.new(0, 12, 1, -12) },
+			BottomRight = { Vector2.new(1, 1), UDim2.new(1, -12, 1, -12) },
+		}
+
+		local Corner = Corners[Props.Position] or Corners.TopLeft
+		local ShowFps = Props.Fps ~= false
+		local ShowPing = Props.Ping ~= false
+		local ShowClock = Props.Clock == true
+		local Title = tostring(Props.Text or Brand.Name)
+
+		local Holder = Rect(Screen, Theme.Surface, UDim2.fromOffset(0, 24), Corner[2])
+		Holder.Name = "Watermark"
+		Holder.AnchorPoint = Corner[1]
+		Holder.AutomaticSize = Enum.AutomaticSize.X
+		Holder.BackgroundTransparency = 0.2
+		Holder.ZIndex = 3
+		Holder.Visible = Props.Visible ~= false
+
+		Stroke(Holder, Theme.Border)
+
+		local Line = Rect(Holder, Theme.Accent, UDim2.new(1, 0, 0, 2))
+		Line.ZIndex = 4
+
+		local Label = Text(Holder, Title, Fonts.Medium, 12, Theme.Text)
+		Label.AutomaticSize = Enum.AutomaticSize.X
+		Label.Size = UDim2.new(0, 0, 1, 0)
+		Label.ZIndex = 4
+
+		local Padding = Instance.new("UIPadding", Label)
+		Padding.PaddingLeft = UDim.new(0, 10)
+		Padding.PaddingRight = UDim.new(0, 10)
+
+		local Frames = 0
+		local Elapsed = 0
+		local Dead = false
+		local Beat = nil
+
+		local LastFps = 0
+
+		local Render = function(Fps)
+			LastFps = Fps
+
+			local Parts = { Title }
+
+			if (ShowFps) then
+				table.insert(Parts, tostring(Fps) .. " FPS")
+			end
+
+			if (ShowPing) then
+				local Success, Ping = pcall(function()
+					return math.floor(GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() + 0.5)
+				end)
+
+				table.insert(Parts, (Success and tostring(Ping) or "-") .. " ms")
+			end
+
+			if (ShowClock) then
+				table.insert(Parts, os.date("%H:%M"))
+			end
+
+			Label.Text = table.concat(Parts, "  |  ")
+		end
+
+		Render(0)
+
+		Beat = Connect(RunService.Heartbeat, function(Delta)
+			Frames = Frames + 1
+			Elapsed = Elapsed + Delta
+
+			if (Elapsed >= 0.5) then
+				Render(math.floor(Frames / Elapsed + 0.5))
+
+				Frames = 0
+				Elapsed = 0
+			end
+		end)
+
+		local Element = {}
+
+		Element.SetText = function(NewText)
+			Title = tostring(NewText)
+
+			Render(LastFps)
+		end
+
+		Element.SetVisible = function(State)
+			Holder.Visible = State ~= false
+		end
+
+		Element.Destroy = function()
+			if (Dead) then
+				return
+			end
+
+			Dead = true
+			Beat:Disconnect()
+			Holder:Destroy()
+
+			if (WatermarkCurrent == Element) then
+				WatermarkCurrent = nil
+			end
+		end
+
+		WatermarkCurrent = Element
+
+		return Element
+	end
 	Interface.Profiles = {
 		List = Profiles.List,
 		Save = Profiles.Save,
@@ -5357,7 +5839,7 @@ M.Create = function(Options)
 
 	local MainTab = nil
 
-	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
+	for _, Kind in ipairs({ "Section", "Label", "Paragraph", "Button", "ConfirmButton", "Toggle", "Slider", "RangeSlider", "Segmented", "Dropdown", "PlayerDropdown", "Textbox", "Keybind", "Progress", "ColorPicker", "Divider" }) do
 		Interface[Kind] = function(Props)
 			if (not MainTab) then
 				MainTab = Interface.Tab({ Name = "Main" })
